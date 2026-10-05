@@ -989,6 +989,76 @@ fn copy_extent_exact(
     Ok(())
 }
 
+/// The backing file a qcow2 image names in its header, with the offset and
+/// length of the stored string. `None` when the file is not a qcow2 or names
+/// no backing file.
+pub fn qcow2_backing_entry(path: &Path) -> Option<(std::path::PathBuf, u64, usize)> {
+    use std::io::Read;
+    let mut file = std::fs::File::open(path).ok()?;
+    let mut header = [0u8; 20];
+    file.read_exact(&mut header).ok()?;
+    if header[..4] != *b"QFI\xfb" {
+        return None;
+    }
+    let offset = u64::from_be_bytes(header[8..16].try_into().ok()?);
+    let len = u32::from_be_bytes(header[16..20].try_into().ok()?) as usize;
+    if offset == 0 || len == 0 || len > 4096 {
+        return None;
+    }
+    let mut name = vec![0u8; len];
+    file.seek(SeekFrom::Start(offset)).ok()?;
+    file.read_exact(&mut name).ok()?;
+    #[cfg(unix)]
+    let backing = {
+        use std::os::unix::ffi::OsStrExt;
+        std::path::PathBuf::from(std::ffi::OsStr::from_bytes(&name))
+    };
+    #[cfg(not(unix))]
+    let backing = std::path::PathBuf::from(String::from_utf8_lossy(&name).into_owned());
+    Some((backing, offset, len))
+}
+
+/// Rewrite a qcow2 image's backing file name in place.
+///
+/// The string is overwritten at its existing offset and the header length
+/// field updated, so no other header structure moves. A longer name grows
+/// into the zero padding after it in the header cluster, where the checkpoint
+/// rebase's checks of the layout allow it. Returns an error when the file is
+/// not a qcow2 with a backing file or the new name does not fit.
+pub fn rewrite_qcow2_backing(path: &Path, new_backing: &str) -> Result<()> {
+    let (_, offset, len) = qcow2_backing_entry(path).ok_or_else(|| {
+        Error::storage(
+            "rewrite qcow2 backing",
+            format!("{} is not a qcow2 with a backing file", path.display()),
+        )
+    })?;
+    if new_backing.is_empty() {
+        return Err(Error::storage(
+            "rewrite qcow2 backing",
+            "empty backing name",
+        ));
+    }
+    let mut file = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(path)
+        .map_err(|e| Error::storage("rewrite qcow2 backing", e.to_string()))?;
+    if new_backing.len() > len {
+        crate::portable_checkpoint::qcow2_backing_patches(&mut file, path, new_backing)?;
+    }
+    file.seek(SeekFrom::Start(offset))
+        .map_err(|e| Error::storage("rewrite qcow2 backing", e.to_string()))?;
+    file.write_all(new_backing.as_bytes())
+        .map_err(|e| Error::storage("rewrite qcow2 backing", e.to_string()))?;
+    file.seek(SeekFrom::Start(16))
+        .map_err(|e| Error::storage("rewrite qcow2 backing", e.to_string()))?;
+    file.write_all(&(new_backing.len() as u32).to_be_bytes())
+        .map_err(|e| Error::storage("rewrite qcow2 backing", e.to_string()))?;
+    file.sync_all()
+        .map_err(|e| Error::storage("rewrite qcow2 backing", e.to_string()))?;
+    Ok(())
+}
+
 #[cfg(all(test, unix))]
 mod sparse_archive_tests;
 
@@ -1569,5 +1639,60 @@ mod tests {
             0o444,
             "the template itself is left as it was"
         );
+    }
+
+    fn qcow2_with_backing(dir: &Path, backing: &[u8]) -> std::path::PathBuf {
+        let mut image = vec![0u8; 512];
+        image[..4].copy_from_slice(b"QFI\xfb");
+        image[8..16].copy_from_slice(&256u64.to_be_bytes());
+        image[16..20].copy_from_slice(&(backing.len() as u32).to_be_bytes());
+        image[256..256 + backing.len()].copy_from_slice(backing);
+        let path = dir.join("disk.qcow2");
+        std::fs::write(&path, &image).unwrap();
+        path
+    }
+
+    #[test]
+    fn backing_rewrite_shortens_in_place() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = qcow2_with_backing(dir.path(), b"/very/long/absolute/seed/path.qcow2");
+        rewrite_qcow2_backing(&path, "storage.seed.qcow2").unwrap();
+        let (backing, offset, len) = qcow2_backing_entry(&path).unwrap();
+        assert_eq!(backing, std::path::PathBuf::from("storage.seed.qcow2"));
+        assert_eq!(offset, 256);
+        assert_eq!(len, "storage.seed.qcow2".len());
+    }
+
+    #[test]
+    fn backing_rewrite_grows_only_into_header_padding() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = qcow2_with_backing(dir.path(), b"short");
+        // No header layout to check the padding against.
+        let mut image = std::fs::read(&path).unwrap();
+        assert!(rewrite_qcow2_backing(&path, "much-longer-name").is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), image);
+        // Version 3 with 64 KiB clusters: the name is followed by padding.
+        image[4..8].copy_from_slice(&3u32.to_be_bytes());
+        image[20..24].copy_from_slice(&16u32.to_be_bytes());
+        image[100..104].copy_from_slice(&104u32.to_be_bytes());
+        std::fs::write(&path, &image).unwrap();
+        rewrite_qcow2_backing(&path, "much-longer-name").unwrap();
+        assert_eq!(
+            qcow2_backing_entry(&path).unwrap().0,
+            Path::new("much-longer-name")
+        );
+        // A byte after the name that is not padding is never overwritten.
+        image[256 + b"short".len()] = 1;
+        std::fs::write(&path, &image).unwrap();
+        assert!(rewrite_qcow2_backing(&path, "much-longer-name").is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), image);
+    }
+
+    #[test]
+    fn backing_rewrite_rejects_non_qcow2() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("plain.raw");
+        std::fs::write(&path, b"not a qcow2 at all").unwrap();
+        assert!(rewrite_qcow2_backing(&path, "x").is_err());
     }
 }
