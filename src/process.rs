@@ -2230,15 +2230,17 @@ fn shared_uid_owner_dir(
             "shared VM UID registry contains an invalid owner key",
         ));
     }
-    let owner = registry_dir
+    // The owner is a machine directory beside the borrower's. The registry
+    // stays in the cache, where every version allocates from it, while the
+    // machines live in the data directory.
+    let owner = directory
         .parent()
         .ok_or_else(|| {
             std::io::Error::new(
                 std::io::ErrorKind::InvalidInput,
-                "UID registry has no parent",
+                "shared VM directory has no parent",
             )
         })?
-        .join("vms")
         .join(key);
     if !owner.is_dir() {
         return Err(std::io::Error::new(
@@ -7035,6 +7037,23 @@ mod tests {
         assert!(shared_uid_owner_dir(&reg, &clone, VM_UID_BASE).is_err());
         assert_eq!(shared_uid_owner_dir(&reg, &clone, 0).unwrap(), clone);
         std::fs::remove_dir_all(base).unwrap();
+    }
+
+    /// The registry stays in the cache while the machines move to the data
+    /// directory, so a clone finds its owner among its own siblings.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn shared_uid_owner_is_found_beside_the_clone_not_the_registry() {
+        let dir = tempfile::tempdir().unwrap();
+        let reg = dir.path().join("cache/smolvm/uids");
+        let vms = dir.path().join("data/smolvm/vms");
+        let owner = vms.join("owner");
+        let clone = vms.join("clone");
+        std::fs::create_dir_all(&reg).unwrap();
+        std::fs::create_dir_all(&owner).unwrap();
+        std::fs::create_dir_all(&clone).unwrap();
+        let uid = allocate_vm_uid(&reg, &owner, "owner").unwrap();
+        assert_eq!(shared_uid_owner_dir(&reg, &clone, uid).unwrap(), owner);
     }
 
     #[cfg(target_os = "linux")]
