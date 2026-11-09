@@ -130,7 +130,7 @@ case "$kernel" in
         emit accel unknown
         emit accel_access unknown
         blocked=1
-        note "this script covers macOS and Linux. On Windows v1.22.2 checkpoints to a file, pauses, and branches with --freeze-source on every branch, and refuses --store, so checkpoint.sh cannot run there; see references/platforms.md."
+        note "this script covers macOS and Linux. On Windows v1.38.2 checkpoints to a file and pauses a machine started with --net, makes no branch (os error 3), and refuses --store, so checkpoint.sh cannot run there; see references/platforms.md."
         ;;
 esac
 
