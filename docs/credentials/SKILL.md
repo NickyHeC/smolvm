@@ -213,8 +213,9 @@ Full detail in `references/traps.md`.
 ## Platform arms
 
 `references/platforms.md`. macOS arm64 ran every script on v1.29.0 and v1.22.2, and both hosts gave the same
-results on v1.18.2, on the default virtio-net backend and on `--net-backend tsi`. Linux x86_64 ran
-every script on v1.34.0 with the same results. Windows was not run.
+results on v1.18.2, on the default virtio-net backend and on `--net-backend tsi`. Windows ran by
+hand on v1.38.2 and v1.34.0 with the same answers, except that its guest search needs another route, because
+`machine exec -i` passes no piped input there. Linux x86_64 ran every script on v1.34.0 with the same results.
 
 ## Eval prompts, and what they produced
 
@@ -349,7 +350,7 @@ no other machine's disks; "Re-verified on v1.34.1" has a host that did.
   nothing here changed a value under a running machine except by the variable.
 - **Credentials over the HTTP API**, branches and checkpoints carrying bindings, and portable
   restores on another host.
-- **Windows.**
+- **These scripts on Windows**, which are bash.
 
 ## Related packets
 
