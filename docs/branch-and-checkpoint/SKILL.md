@@ -227,8 +227,11 @@ Full detail in `references/traps.md`. The ones that cost the most:
 and **Linux aarch64** on v1.18.2 and once on v1.22.2, with the one difference that Linux needs no
 `--branchable`. On v1.16.1 Linux aarch64 refused `--store` and froze a branch source; from v1.18.2
 it does neither. **Linux x86_64**
-ran every script on v1.34.0, twice, with the same results. **Windows** on v1.22.2 checkpoints to a file, pauses and branches with
-`--freeze-source` on every branch, and refuses `--store`, so `checkpoint.sh` cannot run there.
+ran every script on v1.34.0, twice, with the same results. **Windows** on v1.38.2 checkpoints to a file and restores it, and pauses and
+resumes, from a machine with `--net`, `--branchable` or not; without `--net` both fail on
+`active virtio-fs DAX mappings`. **No branch can be made there**: from v1.38.0 `branch
+--freeze-source` fails with `create snapshot dir ... (os error 3)`, and without the flag it is
+refused. `--store` is refused, so `checkpoint.sh` cannot run there.
 From v1.23.0 a checkpoint from an arm64 Mac restores on arm64 Linux, run once from this Mac to Lima.
 
 ## Eval prompts, and what they produced
