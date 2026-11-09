@@ -119,7 +119,7 @@ case "$kernel" in
         emit accel unknown
         emit accel_access unknown
         blocked=1
-        note "this script covers macOS and Linux. On Windows v1.22.2 packs both ways but no artifact runs there (os error 123), and the stub is written without .exe; see references/windows.md."
+        note "this script covers macOS and Linux. On Windows v1.38.2 packs and runs both ways, and --output <name> writes <name>.exe and <name>.exe.smolmachine; see references/windows.md."
         ;;
 esac
 

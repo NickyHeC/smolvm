@@ -252,13 +252,13 @@ Full detail with the evidence in `references/traps.md`. The ones that cost the m
   memory was not what failed, so read the memory lines as hints about the helper VMs only.
 - **Linux x86_64**: the scripts verified on v1.34.0, twice, on an NVIDIA A10 cloud host; the
   branched and restored cases rest on v1.14.6, in the material behind this packet.
-- **Windows x86_64**: `references/windows.md`. **On v1.22.2 an artifact is created and cannot
-  be run there**, re-run on 2026-10-03 on Windows 11 Home build 10.0.26200 UBR 9457: both paths pack, and running any artifact,
-  through its stub, `pack run --sidecar` or `machine create --from`, fails extracting its first
-  layer with `os error 123`. v1.16.1 and v1.14.6 run the same pack on the same host; v1.18.2 and
-  every later release tried fail. On v1.14.6 both paths worked end to end, with the marker read
-  back out of the artifact. The stub is written without `.exe` and will not run until it and its
-  sidecar are renamed.
+- **Windows x86_64**: `references/windows.md`, **re-run on 2026-12-02 against v1.38.2** on
+  Windows 11 Home build 10.0.26300 UBR 9974: both paths pack and run, through the stub's
+  `run --`, `pack run --sidecar` and `machine create --from`, with the marker read back out of a
+  `--from-vm` artifact, and `--single-file` too. From v1.18.2 to v1.22.2 every artifact failed
+  extracting its first layer with `os error 123`. From v1.38.0 `--output <name>` writes
+  `<name>.exe` and `<name>.exe.smolmachine`; before it the stub had no extension unless the output
+  was named `<name>.exe`.
 
 **Both hosts run here produce `linux/arm64` artifacts**, so two hosts is two hosts and not two
 artifact architectures. The `linux/amd64` side rests on the x86_64 run above.
