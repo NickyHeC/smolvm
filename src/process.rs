@@ -32,7 +32,7 @@ mod win {
     use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, STILL_ACTIVE, WAIT_OBJECT_0};
     use windows_sys::Win32::System::Threading::{
         GetExitCodeProcess, OpenProcess, TerminateProcess, WaitForSingleObject, INFINITE,
-        PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE,
+        PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE,
     };
 
     // `GetExitCodeProcess` writes `STILL_ACTIVE` (= STATUS_PENDING, 0x103) while
@@ -61,12 +61,17 @@ mod win {
         }
     }
 
+    /// Windows sets the exit code before it signals the process object, while
+    /// the process is still being torn down; only the signal means it is gone.
+    fn signaled(handle: HANDLE) -> bool {
+        // SAFETY: handle was opened with PROCESS_SYNCHRONIZE; a zero wait never blocks.
+        unsafe { WaitForSingleObject(handle, 0) == WAIT_OBJECT_0 }
+    }
+
     pub fn process_is_alive(pid: u32) -> bool {
-        match open(pid, PROCESS_QUERY_LIMITED_INFORMATION) {
+        match open(pid, PROCESS_SYNCHRONIZE) {
             Some(handle) => {
-                let alive = exit_code(handle)
-                    .map(|c| c == STILL_RUNNING)
-                    .unwrap_or(false);
+                let alive = !signaled(handle);
                 unsafe { CloseHandle(handle) };
                 alive
             }
@@ -75,11 +80,11 @@ mod win {
     }
 
     pub fn process_try_wait(pid: u32) -> Option<i32> {
-        let handle = open(pid, PROCESS_QUERY_LIMITED_INFORMATION)?;
-        let result = match exit_code(handle) {
-            Some(code) if code == STILL_RUNNING => None,
-            Some(code) => Some(code as i32),
-            None => None,
+        let handle = open(pid, PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_SYNCHRONIZE)?;
+        let result = if signaled(handle) {
+            exit_code(handle).map(|code| code as i32)
+        } else {
+            None
         };
         unsafe { CloseHandle(handle) };
         result
@@ -101,10 +106,12 @@ mod win {
     }
 
     pub fn process_kill(pid: u32) -> bool {
-        match open(pid, PROCESS_TERMINATE) {
+        match open(pid, PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION) {
             Some(handle) => {
-                // SAFETY: handle has PROCESS_TERMINATE rights.
-                let ok = unsafe { TerminateProcess(handle, 1) } != 0;
+                // SAFETY: handle has PROCESS_TERMINATE rights. A process already
+                // exiting refuses TerminateProcess but has its exit code set.
+                let ok = unsafe { TerminateProcess(handle, 1) } != 0
+                    || exit_code(handle).is_some_and(|code| code != STILL_RUNNING);
                 unsafe { CloseHandle(handle) };
                 ok
             }
@@ -2875,9 +2882,9 @@ fn linux_stat_has_exited(stat: &str) -> bool {
 
 /// Check if a process is alive (Windows).
 ///
-/// Opens the process with minimal rights and checks its exit code; a process
-/// that is still running reports `STILL_ACTIVE`. Falls back to `false` if the
-/// handle cannot be opened (process gone or access denied).
+/// Alive until its process object is signaled, as launch admission counts it.
+/// Falls back to `false` if the handle cannot be opened (process gone or
+/// access denied).
 #[cfg(windows)]
 pub fn is_alive(pid: Pid) -> bool {
     win::process_is_alive(pid as u32)
@@ -5607,6 +5614,54 @@ mod tests {
         // kernel reports its cgroup populated. Reusing the scope is premature.
         let stat = "376791 (libkrun VM) Z 1 376791 376782 0 -1 4228364 69130 0 0 0 1002 143 0 0 20 0 2 0 153760195 0 0";
         assert!(!linux_stat_has_exited(stat));
+    }
+
+    /// Launch admission counts a Windows process alive until its handle is
+    /// signaled, so a stop that returned earlier made the delete after it refuse.
+    #[cfg(windows)]
+    #[test]
+    fn a_stop_waits_until_windows_has_finished_tearing_the_process_down() {
+        use std::os::windows::process::CommandExt;
+        use windows_sys::Win32::Foundation::DBG_CONTINUE;
+        use windows_sys::Win32::System::Diagnostics::Debug::{
+            ContinueDebugEvent, WaitForDebugEvent, DEBUG_EVENT, EXIT_PROCESS_DEBUG_EVENT,
+        };
+        use windows_sys::Win32::System::Threading::DEBUG_ONLY_THIS_PROCESS;
+
+        // The spawning thread is the child's debugger. Holding its exit event
+        // keeps the child after its exit code is set and before its signal.
+        let mut child = std::process::Command::new("ping")
+            .args(["-n", "30", "127.0.0.1"])
+            .stdout(std::process::Stdio::null())
+            .creation_flags(DEBUG_ONLY_THIS_PROCESS)
+            .spawn()
+            .unwrap();
+        let pid = child.id() as Pid;
+        child.kill().unwrap();
+        let mut event = DEBUG_EVENT::default();
+        loop {
+            assert_ne!(unsafe { WaitForDebugEvent(&mut event, 10_000) }, 0);
+            if event.dwDebugEventCode == EXIT_PROCESS_DEBUG_EVENT {
+                break;
+            }
+            unsafe { ContinueDebugEvent(event.dwProcessId, event.dwThreadId, DBG_CONTINUE) };
+        }
+
+        let stop = std::thread::spawn(move || {
+            let outcome =
+                stop_vm_process_bounded(pid, Duration::from_secs(10), Duration::from_secs(10));
+            (outcome, Instant::now())
+        });
+        std::thread::sleep(Duration::from_millis(300));
+        let released = Instant::now();
+        unsafe { ContinueDebugEvent(event.dwProcessId, event.dwThreadId, DBG_CONTINUE) };
+        let (outcome, stopped) = stop.join().unwrap();
+        child.wait().unwrap();
+        assert!(matches!(outcome, Ok(VmStop::Exited(_))), "{outcome:?}");
+        assert!(
+            stopped >= released,
+            "the stop returned while Windows was still tearing the process down"
+        );
     }
 
     #[cfg(target_os = "linux")]
