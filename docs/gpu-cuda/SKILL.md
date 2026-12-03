@@ -5,8 +5,8 @@ description: Runs CUDA compute workloads inside a smolvm microVM against a real 
 
 # CUDA inside a machine
 
-Verified on **smolvm v1.22.2** against an **NVIDIA GeForce RTX 4050** (driver 32.0.15.6626,
-Windows x86_64), 2026-10-03, and on **v1.14.6** against an **NVIDIA A10** (driver 580.105.08,
+Verified on **smolvm v1.38.2** against an **NVIDIA GeForce RTX 4050** (driver 32.0.15.6626,
+Windows x86_64), 2026-12-02, and on **v1.14.6** against an **NVIDIA A10** (driver 580.105.08,
 Linux x86_64, kernel 6.8.0-1046-nvidia). Done means a program in the VM opens the device, creates a context, and moves
 data to and from it.
 The Linux runs used the scripts of their date; this version's preflight and cleanup scripts ran
@@ -14,8 +14,9 @@ on Linux aarch64 on v1.22.2 on 2026-10-03.
 
 > **The GPU path was last run end to end on Linux x86_64 on v1.14.6**, on an A10: the
 > preflight, the probe against two glibc images, all three eval prompts and the cleanup. **Windows
-> was re-run on v1.22.2** against an RTX 4050: the probe, the two absences, the shim in a plain
-> `alpine` guest, and a vector add over 16777216 elements; see `references/windows.md`. The macOS
+> was re-run on v1.38.2** against an RTX 4050: the probe, the two absences, and a vector add over
+> 16777216 elements; at `--mem 8192` the probe hung in 2 of 3 runs there, so the Windows line uses
+> 6144; see `references/windows.md`. The macOS
 > arm64 and Linux aarch64 hosts have no NVIDIA hardware, so what runs there is the no-GPU answer,
 > on v1.22.2 on macOS and v1.18.2 on Linux aarch64: the preflight reports `gpu_present=no` without
 > starting anything, and `--cuda` reaches a CPU emulation device, which the probe names rather than
@@ -124,7 +125,7 @@ Full detail in `references/traps.md`.
   plain `machine run --mem 8192` with no `--cuda` at all.
 - **`--cuda` and `--gpu` are different features.** `--cuda` is compute over vsock; `--gpu` is
   Vulkan over virtio-gpu, which reached a Venus device on macOS arm64 on v1.18.2 and is covered by
-  `docs/gpu.md` in the repository. On Windows, on v1.14.6 and v1.22.2, `--gpu` boots and the guest
+  `docs/gpu.md` in the repository. On Windows, from v1.14.6 to v1.38.2, `--gpu` boots and the guest
   has no GPU device; nothing reports that the flag was dropped (`references/windows.md`).
 
 ## Security defaults, and why they are the defaults
@@ -146,8 +147,9 @@ Full detail in `references/traps.md`.
 - **Linux x86_64 with an NVIDIA GPU**: **verified on an A10 on v1.14.6** (driver 580.105.08,
   kernel 6.8.0-1046-nvidia), preflight through cleanup, with the probe run against two glibc
   images.
-- **Windows x86_64 with an NVIDIA GPU**: **verified on an RTX 4050 on v1.22.2**, on 2026-10-03,
-  and on v1.14.6 on 2026-09-11 (driver 32.0.15.6626), including the device name and a 1 MiB device round trip.
+- **Windows x86_64 with an NVIDIA GPU**: **verified on an RTX 4050 on v1.38.2**, on 2026-12-02,
+  and on v1.22.2 and v1.14.6 (driver 32.0.15.6626), including the device name and a 1 MiB device
+  round trip, at `--mem 6144`.
   `references/windows.md`.
 - **macOS arm64 and Intel**: **not applicable.** macOS has no CUDA driver, so `--cuda` has nothing
   to reach. The preflight says so rather than letting a run time out.

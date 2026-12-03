@@ -66,7 +66,7 @@ reason to prefer a small image.
 ## Memory: give the machine real headroom
 
 The Linux GPU runs used `--mem 8192`, and the Windows probe line in `references/windows.md` uses
-`--mem 6144`. On a small host, see the ready-timeout trap in the `install` packet: the 30 s limit is
+`--mem 6144`; on Windows on v1.38.2 the probe at 8192 hung in 2 of 3 runs. On a small host, see the ready-timeout trap in the `install` packet: the 30 s limit is
 a hard-coded constant and no flag raises it for `machine run` or `machine start`.
 
 ## `--cuda` changes nothing on the host
