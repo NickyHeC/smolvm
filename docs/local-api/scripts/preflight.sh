@@ -102,7 +102,7 @@ case "$kernel" in
         emit accel_access unknown
         blocked=1
         emit unix_socket_transport no
-        note "this script covers macOS and Linux. On Windows the API works over loopback TCP only; a unix:// listen is refused on v1.22.2. See references/windows.md."
+        note "this script covers macOS and Linux. On Windows the API works over loopback TCP only; a unix:// listen is refused on v1.38.2. See references/windows.md."
         ;;
 esac
 
