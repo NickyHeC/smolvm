@@ -121,6 +121,13 @@ actual=7`. Starting `smolvm serve start` once and stopping it printed `Reclaimed
 dir(es)`, and the check then passed. Read `agent-startup-error.log` first if you want to know why
 the boot failed.
 
+**An ephemeral run whose CLI was killed and whose VM was reaped is not reclaimed on Linux on
+v1.38.2.** On Lima `linux-kvm`, 2026-12-02, its record stayed `running (eph)` with its directory;
+`serve start` printed `Reconnected to 1 existing machine(es)` and left it `stopped (eph)`, so
+`verify-clean.sh` still said `machines=FAIL` and `vm_dirs=FAIL`. `smolvm machine delete --name
+<it> --force` removed both. On v1.34.0 one `serve start` had cleared the same case, and on macOS on
+v1.38.2 it did not arise: `--reap` killed the orphaned CLI and its VM and the check passed.
+
 **`machine stop` on a name that does not exist leaves an empty directory** there on v1.18.2, so a
 cleanup that stops every recorded name after `--cascade` removed the children leaves one per child.
 They hold nothing; `verify-clean.sh` reports them as `empty_vm_dirs=` and does not fail on them.

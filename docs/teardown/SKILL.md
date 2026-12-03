@@ -146,7 +146,9 @@ And one false alarm: **`ls ~/.cache/smolvm/vms/ | wc -l` is not a leak check.** 
 `machine create --from` or a checkpoint restore, `_shared` lives there: the shared pack store. Both
 scripts exclude it. An `--oci-cache` bake goes to `init-layers/` beside `vms/` and to the pack
 cache. The opposite case is real residue: **a boot that timed out leaves its VM directory**,
-`verify-clean.sh` reports `vm_dirs=FAIL`, and running `smolvm serve start` once reclaims it. And
+`verify-clean.sh` reports `vm_dirs=FAIL`, and running `smolvm serve start` once reclaims it; on
+Linux on v1.38.2 an ephemeral run whose CLI was killed stays `stopped (eph)` after that, and
+`machine delete --name <it> --force` removes it. And
 one cache that is sensitive: **on macOS smolvm keeps a clone of the last restored checkpoint**,
 memory included, in `vms/_restore-base`, after every machine and checkpoint is gone.
 `verify-clean.sh` reports it as `restore_base=present` rather than as a leak; remove it with
