@@ -5,21 +5,23 @@ description: Runs CUDA compute workloads inside a smolvm microVM against a real 
 
 # CUDA inside a machine
 
-Verified on **smolvm v1.22.2** against an **NVIDIA GeForce RTX 4050** (driver 32.0.15.6626,
-Windows x86_64), 2026-10-03, and on **v1.14.6** against an **NVIDIA A10** (driver 580.105.08,
-Linux x86_64, kernel 6.8.0-1046-nvidia). Done means a program in the VM opens the device, creates a context, and moves
+Verified on **smolvm v1.34.0** against an **NVIDIA A10** (driver 580.105.08, Linux x86_64, kernel
+6.8.0-1064-nvidia), 2026-11-09, and on **v1.22.2** against an **NVIDIA GeForce RTX 4050** (driver
+32.0.15.6626, Windows x86_64), 2026-10-03. Done means a program in the VM opens the device, creates a context, and moves
 data to and from it.
 The Linux runs used the scripts of their date; this version's preflight and cleanup scripts ran
-on Linux aarch64 on v1.22.2 on 2026-10-03.
+on Linux aarch64 on v1.38.2 on 2026-12-02, and on v1.22.2 on 2026-10-03.
 
-> **The GPU path was last run end to end on Linux x86_64 on v1.14.6**, on an A10: the
-> preflight, the probe against two glibc images, all three eval prompts and the cleanup. **Windows
+> **The GPU path was last run end to end on Linux x86_64 on v1.34.0**, on an A10: the
+> preflight, the probe against two glibc images and the cleanup, twice; the three eval prompts last
+> ran on v1.14.6. **Windows
 > was re-run on v1.22.2** against an RTX 4050: the probe, the two absences, the shim in a plain
 > `alpine` guest, and a vector add over 16777216 elements; see `references/windows.md`. The macOS
 > arm64 and Linux aarch64 hosts have no NVIDIA hardware, so what runs there is the no-GPU answer,
-> on v1.22.2 on macOS and v1.18.2 on Linux aarch64: the preflight reports `gpu_present=no` without
-> starting anything, and `--cuda` reaches a CPU emulation device, which the probe names rather than
-> passing. "What was not run" lists every remaining step.
+> on v1.38.2 on both: the preflight reports `gpu_present=no` without starting anything. On macOS
+> `--cuda` reaches a CPU emulation device, which the probe names rather than passing; on Linux
+> aarch64 that was last seen on v1.18.2, and on v1.38.2 the probe's 8192 MiB guest did not boot
+> there. "What was not run" lists every remaining step.
 
 ## How this works, and why the checks are shaped this way
 
@@ -45,8 +47,8 @@ whether your user can open `/dev/kvm`, and the host's own `libcuda` count. **If 
 this machine run CUDA", the preflight answers it and nothing else needs to run.** `result=blocked`
 with `gpu_present=no` saves the most time, because on a host with no NVIDIA GPU the probe starts a
 VM, reaches a CPU emulation device and returns a passing round trip, which reads like a yes.
-Verified on macOS arm64 on v1.16.1, v1.18.2 and v1.22.2: `gpu_present=no` and `unsupported=cuda`;
-on v1.22.2 the note read `macOS has no CUDA driver, so --cuda has nothing to reach here.`
+Verified on macOS arm64 on v1.16.1, v1.18.2, v1.22.2 and v1.38.2: `gpu_present=no` and `unsupported=cuda`;
+on v1.22.2 and v1.38.2 the note read `macOS has no CUDA driver, so --cuda has nothing to reach here.`
 
 **2. Run the probe.**
 
@@ -123,7 +125,7 @@ Full detail in `references/traps.md`.
   reached the CPU emulation device with the same probe at 1024 MiB, and failed the same way on a
   plain `machine run --mem 8192` with no `--cuda` at all.
 - **`--cuda` and `--gpu` are different features.** `--cuda` is compute over vsock; `--gpu` is
-  Vulkan over virtio-gpu, which reached a Venus device on macOS arm64 on v1.18.2 and is covered by
+  Vulkan over virtio-gpu, which reached a Venus device on macOS arm64 on v1.18.2 and v1.38.2 and is covered by
   `docs/gpu.md` in the repository. On Windows, on v1.14.6 and v1.22.2, `--gpu` boots and the guest
   has no GPU device; nothing reports that the flag was dropped (`references/windows.md`).
 
@@ -143,8 +145,8 @@ Full detail in `references/traps.md`.
 
 ## Platform arms
 
-- **Linux x86_64 with an NVIDIA GPU**: **verified on an A10 on v1.14.6** (driver 580.105.08,
-  kernel 6.8.0-1046-nvidia), preflight through cleanup, with the probe run against two glibc
+- **Linux x86_64 with an NVIDIA GPU**: **verified on an A10 on v1.34.0** (driver 580.105.08,
+  kernel 6.8.0-1064-nvidia) and on v1.14.6, preflight through cleanup, with the probe run against two glibc
   images.
 - **Windows x86_64 with an NVIDIA GPU**: **verified on an RTX 4050 on v1.22.2**, on 2026-10-03,
   and on v1.14.6 on 2026-09-11 (driver 32.0.15.6626), including the device name and a 1 MiB device round trip.
@@ -153,7 +155,8 @@ Full detail in `references/traps.md`.
   to reach. The preflight says so rather than letting a run time out.
 - **Linux aarch64**: no NVIDIA hardware on the host tested. The preflight and the probe
   against the CPU emulation device were run on v1.18.2. On v1.22.2 the probe timed out on that
-  host's memory before reaching the device.
+  host's memory before reaching the device, and on v1.38.2 its 8192 MiB guest did not boot there,
+  while the preflight said `gpu_present=no`.
 - **Multi-GPU, branches of a `--cuda` machine, machines restored from its checkpoint, and a
   training or inference workload**: not run anywhere.
 
@@ -228,6 +231,29 @@ host_libcuda=0
 note=libcuda.so.1 is not in this host's loader cache; --cuda loads it on the host, and without it the guest reaches the CPU emulation device
 result=blocked
 ```
+
+## Re-verified on v1.38.2, the no-GPU path
+
+Run 2026-12-02 PT against v1.38.2 from the published release, checksum checked, under a fresh
+isolated `HOME` on macOS 27.2 arm64 (Apple M4), twice, the second time from a fresh `HOME`, and once
+on Lima `linux-kvm` (Ubuntu 24.04 aarch64, 11 GiB). On macOS the preflight said `gpu_present=no`
+and `result=blocked`, and the probe reached the emulation device, `roundtrip first 16 bytes match:
+True`, `device_kind=cpu_emulation` and `result=cpu_emulation_not_gpu`. On Linux the preflight said
+`gpu_present=no` and `result=blocked`, and the probe's 8192 MiB guest did not boot on this host,
+which the script named first. The Vulkan line in `docs/gpu.md` printed `Virtio-GPU Venus (Apple M4)`
+on macOS and `Virtio-GPU Venus (llvmpipe ...)` on Linux.
+
+## Re-verified on v1.34.0, the GPU path
+
+Run 2026-11-09 PT against v1.34.0 from the published release, checksum checked, under fresh
+isolated `HOME`s on an **NVIDIA A10** cloud instance (Ubuntu 22.04 x86_64, 30 vCPU Intel Xeon
+Platinum 8358, 222 GiB, kernel 6.8.0-1064-nvidia, driver 580.105.08), twice, the second time from a
+fresh `HOME`. The preflight said `gpu_present=yes`, `host_libcuda=1` and `result=ready`. The probe
+on `python:3.12-slim` in both passes, and once on `python:3.12-bookworm`, printed `name = NVIDIA
+A10`, `total MiB = 22587` and `roundtrip first 16 bytes match: True`, and reported
+`device_named=ok`, `data_roundtrip=ok`, `device_kind=gpu` and `result=cuda_ok`. The cleanup left
+`machines=clean` and `vm_processes=none`, and afterwards `nvidia-smi` reported 0 MiB used. The
+eval prompts were not re-run.
 
 ## Re-verified on v1.22.2, the no-GPU path
 
