@@ -5,14 +5,12 @@ description: Gives a workload in a smolvm machine an API key or token it can use
 
 # A credential the machine can use and never hold
 
-Verified on **smolvm v1.29.0** on macOS arm64, 2026-10-15, and on **v1.18.2** on Linux aarch64, 2026-09-24, for everything that
-is decided on the host; on v1.29.0 on macOS arm64 **the substituted value also arrived at a real API**
-that echoes the headers it received, a dummy value. Done means the guest's variable is a placeholder, the value
+Verified on **smolvm v1.38.2** on macOS arm64 and Linux aarch64, 2026-12-02, and on **v1.34.0** on Linux x86_64, 2026-11-09, for everything that
+is decided on the host; on v1.38.2 on macOS arm64 **the substituted value also arrived at a real API**
+that answers only the right credentials, a test value. Done means the guest's variable is a placeholder, the value
 is nowhere in the guest, the machine's record or smolvm's database, TLS to the bound host goes
 through the machine's own CA, and a placeholder anywhere but a request header is refused before it
 leaves the host (from v1.27.0 a binding with `:body` also substitutes into a form body).
-The Linux runs used the scripts of their date; this version's preflight and cleanup scripts ran
-on Linux aarch64 on v1.22.2 on 2026-10-03.
 
 `docs/credential-substitution.md` in the smolvm repository is how the feature works: bindings,
 where the value comes from, what the guest sees, what happens to each request, and the limits.
@@ -215,8 +213,8 @@ Full detail in `references/traps.md`.
 ## Platform arms
 
 `references/platforms.md`. macOS arm64 ran every script on v1.29.0 and v1.22.2, and both hosts gave the same
-results on v1.18.2, on the default virtio-net backend and on `--net-backend tsi`. Linux x86_64 and
-Windows were not run.
+results on v1.18.2, on the default virtio-net backend and on `--net-backend tsi`. Linux x86_64 ran
+every script on v1.34.0 with the same results. Windows was not run.
 
 ## Eval prompts, and what they produced
 
@@ -267,6 +265,47 @@ with `is not reachable under the machine's network allow_hosts`. From v1.26.0 `*
 accepted, and an IP address is refused with `must be a lowercase DNS name, optionally` followed by
 the wildcard form.
 
+## Re-verified on v1.38.2
+
+Run 2026-12-02 PT against v1.38.2 from the published release, checksum checked, under a fresh
+isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`,
+and once on Lima `linux-kvm` (Ubuntu 24.04 aarch64, 11 GiB). Every step on both hosts, bound to
+`httpbin.org` with a test value: `result=contained` and `query_refused=ok (403)`. The `GET /headers`
+of step 4 came back with the placeholder from both `httpbin.org` and `postman-echo.com`, because the
+bound host's response is scrubbed from v1.35.0. On macOS a test value of `dXNlcjpwYXNz` sent as
+`Authorization: Basic` to `https://httpbin.org/basic-auth/user/pass` got `200`, and a literal
+placeholder that no binding issued got `403`.
+
+## Re-verified on v1.34.1
+
+Run 2026-11-11 PT against v1.34.1 from the published release, checksum checked, with a test value
+bound to `httpbin.org`, on macOS 27.2 arm64 in a `HOME` in daily use, with four other machines and
+89 pack template disks and memory images over 1 GiB in smolvm's data directory, and on Lima
+`linux-kvm` (Ubuntu 24.04 aarch64) under a fresh `HOME`. Both hosts, every step: `result=contained`,
+the guest's `GET /headers` to `httpbin.org` came back carrying the test value and the one to
+`postman-echo.com` the placeholder, and `cleanup.sh --purge` deleted only its own machines and
+removed its state file. On macOS a `:set-header=authorization` binding sent the test value to
+`httpbin.org` on a request with no header and on one with a forged `Authorization`. On 2026-11-10 on
+macOS, the Python SDK (`smolmachines` 1.32.4) with a `CredentialSpec` carrying `value=` gave the
+guest a placeholder and sent the test value to `httpbin.org` and the placeholder elsewhere.
+
+On the used Mac the record search as the packet had it on v1.34.0 ran 5 minutes on one 8 GiB checkpoint memory image
+before it was stopped, and printed `value_in_record=ok (0)`; the search now reads 24 files and
+`verify-containment.sh` takes 2 s. A copy of the test value planted in the machine's directory made
+it fail with `actual=1`, and a file there it could not read failed it with exit 2, on both hosts.
+
+## Re-verified on v1.34.0
+
+Run 2026-11-09 PT against v1.34.0 from the published release, checksum checked, under a fresh
+isolated `HOME` on macOS 27.2 arm64 (Apple M4), twice, the second time from a fresh `HOME`, and once
+on Lima `linux-kvm` (Ubuntu 24.04 aarch64, 11 GiB). Every step on both hosts, bound to `httpbin.org`
+with a dummy value: `result=contained`, `query_refused=ok (403)`, and a `GET /headers` from the
+guest came back carrying the dummy value, not the placeholder.
+
+On Linux x86_64 (Ubuntu 22.04, KVM, an NVIDIA A10 cloud host with 30 cores and 222 GiB), twice on
+2026-11-09, each pass from a fresh `HOME`, every step: `result=contained`, `query_refused=ok (403)`,
+and the guest's `GET /headers` to `httpbin.org` came back carrying the dummy value.
+
 ## Re-verified on v1.29.0
 
 Run 2026-10-15 PT against v1.29.0 from the published release, checksum checked, under a fresh
@@ -291,7 +330,8 @@ macOS, bound to a local HTTPS server with a throwaway value: `result=contained` 
 checks, the `Cookie` and forged placeholders refused with `403`, and the request carrying the
 placeholder answered `502 smolvm credentials: upstream request failed`, because the server's
 certificate was self-signed; the server received nothing. With the disk images left out of the
-record search, `verify-containment.sh` and the rest of the procedure took 25 s.
+record search, `verify-containment.sh` and the rest of the procedure took 25 s, in a `HOME` that held
+no other machine's disks; "Re-verified on v1.34.1" has a host that did.
 
 ## What was not run
 
@@ -307,7 +347,7 @@ record search, `verify-containment.sh` and the rest of the procedure took 25 s.
   nothing here changed a value under a running machine except by the variable.
 - **Credentials over the HTTP API**, branches and checkpoints carrying bindings, and portable
   restores on another host.
-- **Linux x86_64 and Windows.**
+- **Windows.**
 
 ## Related packets
 
