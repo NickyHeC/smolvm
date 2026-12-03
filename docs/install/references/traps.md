@@ -103,6 +103,18 @@ did not become ready within 180 seconds` (`src/agent/manager.rs`, `AGENT_READY_T
 `machine start`.
 `SMOLVM_AGENT_READY_TIMEOUT_SECS` exists but is read only by `pack run`.
 
+**The 30 seconds count from the start of the boot, and on a nested host the silent start grows
+with the guest's memory.** On v1.38.2 on Lima `linux-kvm` (Ubuntu 24.04 aarch64, 11 GiB, on a 16 GiB
+Mac), 2026-12-03, two passes on a quiet host: an alpine `machine run` reported `boot_ms` of about 2 s
+at 1024 MiB, 14 s at 2048, 21 to 22 s at 3072, 23 to 26 s at 4096 and 26 to 32 s at the default
+5464, and its console first grew at 26 to 28 s at 5464. So the default size boots with a few
+seconds to spare, and any other work on the host can end it with `no boot progress for 30
+seconds`. Three default-size starts in a row did right after the CUDA probe on 2026-12-02; the
+first boot after the Vulkan line of `gpu.md` did on 2026-12-03; and once the coding-agent
+packet's ten-minute first starts had run, 4096 MiB boots failed this way six times in seven, that
+packet's restarts and branch sources among them, while 1024 booted in 2 s and 2048 in 21 s.
+`--mem 2048` is the size that held throughout.
+
 ## `TOOMANYREQUESTS` from `crane manifest`
 
 **It means Docker Hub has refused this address's anonymous pulls, not that the install is broken.**
