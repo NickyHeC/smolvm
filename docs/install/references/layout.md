@@ -32,7 +32,7 @@ curl -sSL https://smolmachines.com/install.sh | bash -s -- --version 1.23.0
 /tmp/sk/.local/bin/smolvm --version
 ```
 
-This does not work on Windows: state there cannot be relocated at all. See
+`HOME` does not move it on Windows; `SMOLVM_DATA_DIR` does there, from v1.35.4. See
 `references/windows.md`.
 
 ## Upgrade

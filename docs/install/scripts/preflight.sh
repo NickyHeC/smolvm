@@ -108,7 +108,7 @@ case "$kernel" in
         emit accel unknown
         emit accel_access unknown
         blocked=1
-        note "this script covers macOS and Linux. On Windows use references/windows.md, run there by hand on v1.22.2."
+        note "this script covers macOS and Linux. On Windows use references/windows.md, run there by hand on v1.38.2."
         ;;
 esac
 

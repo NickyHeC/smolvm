@@ -59,8 +59,8 @@ On Linux `info: KVM access verified` appears only when your user can already ope
 
 To install without touching an existing one, point `HOME` at a scratch directory: every path
 smolvm uses moves with it on macOS, and on Linux once `XDG_DATA_HOME` and `XDG_CACHE_HOME` are
-unset, since both outrank `HOME` there. Keep that directory shallow on macOS. This does not work on
-Windows, where state cannot be relocated at all. See `references/layout.md`.
+unset, since both outrank `HOME` there. Keep that directory shallow on macOS. On Windows `HOME`
+does not move it; `SMOLVM_DATA_DIR` does, from v1.35.4. See `references/layout.md`.
 
 Windows does not use this installer. See `references/windows.md`.
 
@@ -138,11 +138,11 @@ included, so read the plain report first.
   fresh host.
 - **Intel Mac**: the installer accepts macOS 11 or later on Intel and then stops at the download,
   because no `darwin-x86_64` archive is published for v1.29.0; `preflight.sh` says so.
-- **Windows x86_64**: `references/windows.md`, **re-run on 2026-10-03 against v1.22.2** on
-  Windows 11 Home build 10.0.26200 UBR 9457, where it confirmed. The
+- **Windows x86_64**: `references/windows.md`, **re-run on 2026-12-02 against v1.38.2** on
+  Windows 11 Home build 10.0.26300 UBR 9974, where it confirmed. The
   three facts that break a Unix-shaped script are there: the zip unpacks into a nested versioned
-  folder, state lives in `%LOCALAPPDATA%\smolvm` and cannot be moved, and a script must never
-  capture `machine start` output because it never returns.
+  folder, state lives in `%LOCALAPPDATA%\smolvm` and moves only with `SMOLVM_DATA_DIR`, and a
+  script must not capture `machine start` output through a file redirect, which never returns.
 
 ## Eval prompts, and what they produced
 
