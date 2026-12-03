@@ -182,11 +182,11 @@ session's; delete it by name with `--force`.
   on v1.22.2.
 - **Linux x86_64**: the procedure was verified on v1.14.2 on an NVIDIA A10 cloud host. The
   scripts themselves were not re-run there.
-- **Windows x86_64**: `references/windows.md`, **run on 2026-10-03 against v1.22.2** on
-  Windows 11 Home build 10.0.26200 UBR 9457 as the cleanup after runs that had created
+- **Windows x86_64**: `references/windows.md`, **re-run on 2026-12-02 against v1.38.2** on
+  Windows 11 Home build 10.0.26300 UBR 9974 as the cleanup after runs that had created
   machines, packs and bakes, after which the profile matched its listing from before them. The
-  scripts are bash and do not run there. State cannot be relocated there, and one set of runs left
-  30 GB in `%LOCALAPPDATA%\smolvm`.
+  scripts are bash and do not run there. State moves there only with `SMOLVM_DATA_DIR`, from
+  v1.35.4, and two passes of runs left 63 GB apparent in `%LOCALAPPDATA%\smolvm`.
 - **Kubernetes nodes**: `references/kubernetes.md`. The sweep was verified on Ubuntu 22.04 x86_64
   with k3s on v1.14.2, not re-run since; the lines for the `RuntimeClass`, the node label and the
   drop-in are read from the repository's k3s scripts at v1.22.2 and were not run.
