@@ -153,7 +153,8 @@ included, so read the plain report first.
 
 **1. "Install smolvm on this machine and tell me whether it can actually run a VM."** On macOS
 arm64 on v1.23.0: `result=not_installed`, the install, then `result=ready`, `guest_ran=yes`,
-`guest_kernel=Linux 6.12.95`, `is_a_vm=yes`, `result=boot_ok`.
+`guest_kernel=Linux 6.12.95`, `is_a_vm=yes`, `result=boot_ok`. On v1.38.2, 2026-12-03, the same,
+with `Installing version: 1.38.2`, `version_status=match` and `guest_kernel=Linux 6.18.60`.
 
 **2. "smolvm is installed but every `machine run` fails with `krun_start_enter returned: -22`.
 What is wrong?"** On a release before v1.35.4: reproduced on macOS on v1.22.2 by installing into a
@@ -167,11 +168,26 @@ result=blocked
 
 and the boot then fails with `krun_start_enter returned: -22 (EINVAL ...)`, whose text blames
 disks and device options. From v1.35.4 the same `HOME` gives `socket_path_status=aliased` and the
-boot succeeds.
+boot succeeds. On v1.38.2, 2026-12-03, a fresh install into a 52-character `HOME`:
+
+```
+socket_path_bytes=106
+socket_path_status=aliased
+note=HOME puts VM sockets past the macOS path limit. From v1.35.4 smolvm binds them through a short alias in /tmp and the VM starts; before v1.35.4 every VM start fails here.
+result=ready
+```
+
+and `verify-boot.sh` gave `result=boot_ok`: on a current release a long `HOME` is not the cause.
 
 **3. "Set up smolvm somewhere throwaway so it does not touch my existing install, then remove
 it."** Install under a scratch `HOME`, then `install.sh --uninstall`; on v1.22.2 it printed
 `success: smolvm has been uninstalled`, and `find "$HOME" -iname '*smolvm*'` was empty afterwards.
+
+On v1.38.2, 2026-12-03, twice from fresh `HOME`s with other packets run first: the uninstall removed
+`.smolvm`, the launcher, `Library/Application Support/smolvm` and `Library/Caches/smolvm`, the
+second time `Library/Caches/smolvm-pack` too, and printed `success: smolvm has been uninstalled`.
+`find` then listed `.local/state/smolvm-skills`, the packets' own state, both times, and
+`Library/Caches/smolvm-image-archives` the first time, which the uninstall does not remove.
 
 ## Re-verified on v1.38.2
 
