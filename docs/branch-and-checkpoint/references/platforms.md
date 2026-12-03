@@ -2,11 +2,11 @@
 
 | | macOS arm64 | Linux aarch64 | Linux x86_64 | Windows x86_64 |
 |---|---|---|---|---|
-| run here | every step, v1.23.0 | every step, v1.18.2, and once on v1.22.2; a Mac checkpoint restored on v1.23.0 | not run | by hand, v1.22.2 |
-| `checkpoint` file without `--branchable` | works from v1.20.0, refused before | works | worked on v1.14.2 | works |
-| `pause` without `--branchable` | works from v1.20.0, refused before | works | not run | works |
+| run here | every step, v1.23.0 | every step, v1.18.2, and once on v1.22.2; a Mac checkpoint restored on v1.23.0 | not run | by hand, v1.38.2, v1.34.0 and v1.22.2 |
+| `checkpoint` file without `--branchable` | works from v1.20.0, refused before | works | worked on v1.14.2 | with `--net`, works on v1.38.2; without it, fails (`active virtio-fs DAX mappings`); fails v1.28.1 to v1.34.0 (`os error 1784`) |
+| `pause` without `--branchable` | works from v1.20.0, refused before | works | not run | with `--net`, works on v1.38.2 but hung in 2 of 7 (#2468); without it, fails as the checkpoint; worked on v1.22.2 |
 | `checkpoint --store` | works, and needs `--branchable` | works (refused on v1.16.1) | not run | refused |
-| branching | from a running source | from a running source (`frozen` on v1.16.1) | `running` on v1.14.2 | every branch needs `--freeze-source`; the source stays `frozen` |
+| branching | from a running source | from a running source (`frozen` on v1.16.1) | `running` on v1.14.2 | fails on v1.38.0 and v1.38.2 (`create snapshot dir ... os error 3`); through v1.34.0 every branch needed `--freeze-source` and the source stayed `frozen` |
 | restored disks | `.raw` files, copy-on-write on APFS; `_restore-checkpoints` from v1.22.0, `_restore-base` before | `qcow2` layers over `.smolcheckpoint-*.raw` | not run | not measured |
 
 ## macOS arm64
@@ -34,7 +34,65 @@ branch source running.
 
 ## Windows x86_64
 
-Run by hand on 2026-10-03 on v1.22.2, Windows 11 Home build 10.0.26200 UBR 9457, PowerShell driving the CLI through
+Run by hand on 2026-12-02 on v1.38.2, Windows 11 Home build 10.0.26300 UBR 9974, three passes,
+PowerShell driving the CLI through `Start-Process`. **A branch cannot be made there.** `machine
+branch --freeze-source` fails at once, on a running branchable source, every time:
+
+```
+Error: agent operation failed: create snapshot dir: The system cannot find the path specified. (os error 3)
+```
+
+The same branch on v1.38.0 fails the same way; v1.37.7 failed differently on that host, with `os
+error 1920` booting the child, and v1.34.0 made the branch. `pin_machine_subdir` creates a
+machine's snapshot folder only when pinning it answers `NotFound` (`src/agent/fork.rs:65-82` at
+v1.38.2), and on Windows `pin_dir` returns the path without opening it
+(`src/nofollow.rs:376-386`), so the folder is never made and creating the snapshot directory
+inside it fails. That pin arrived with #2504, first
+in v1.38.0, and upstream main at 064dccc5 has the same code. `branch` without `--freeze-source` is
+still refused with `Windows currently requires --freeze-source`, and `--store` with `this machine's
+runtime does not support incremental checkpoint streaming`.
+
+The rest:
+
+- **A machine started with `--net` and without `--branchable` checkpoints and pauses again**: a
+  file of 62 to 64 MiB in about 22 s with a 0.6 to 0.8 s source pause, three times out of three,
+  and `pause` in 19.5 to 24 s with `resume` bringing the RAM counter on, 5 times. In the other 2 of
+  7 tries `pause` hung past a 150 s cap and left the machine `running` (#2468).
+- **Without `--net`**, `checkpoint` and `pause` both fail in under a second and the machine keeps
+  running: `fs: Windows checkpoint cannot capture active virtio-fs DAX mappings`.
+- **With `--branchable`**, a checkpoint file wrote 62 to 63 MiB with a 0.8 to 1.2 s source pause in
+  3 of 5 tries; one hung past a 180 s cap, and one, started straight after the machine, answered
+  `machine 'smolskill-src' must be running` while `machine list` showed it running. Each of the
+  three files restored with `machine create --from`, started and read the source's RAM token and
+  `SETUP_DONE`. A pause of the restored machine took 25.5 s, `machine start` on it answered
+  `machine has saved execution; use resume`, and `resume` brought the counter on.
+
+So on v1.38.2 `scripts/checkpoint.sh` cannot run there, a batch of branches cannot be made, and a
+checkpoint to a file works best from a machine with `--net` that has been up a few seconds.
+
+On 2026-11-09, on v1.34.0, Windows 11 Home build 10.0.26200 UBR 9711, PowerShell
+driving the CLI through `Start-Process`. **A machine started without `--branchable` can no longer
+be checkpointed or paused there.** Both fail in under 4 s and the machine keeps running:
+
+```
+Error: agent operation failed: checkpoint machine: libkrun save failed: ERR EIO capture VM: VM
+snapshot/restore failed: guest-memory dump: The supplied user buffer is not valid for the
+requested operation. (os error 1784)
+```
+
+On the same host, the same `checkpoint --output` of a machine started without the flag wrote a
+57 to 60 MiB file on v1.22.2, v1.25.1, v1.25.4, v1.26.1, v1.27.3, v1.27.4 and v1.28.0, and failed
+this way on v1.28.1, v1.31.5, v1.33.0 and v1.34.0. v1.28.1's one libkrun change reserves the
+virtio-fs DAX windows instead of committing them on Windows. **Start the machine with
+`--branchable`**, which every script here does: then a checkpoint file wrote 48 MiB with a 2.2 s
+source pause, `pause` took 30 s, `machine resume` (not `start`, which answers `machine has saved
+execution; use resume`) brought it back with its RAM counter continued (4 before, 6 after, 8 two
+seconds later), and a restore with `machine create --from` carried the source's RAM token. The
+rest read as on v1.22.2: `--store` refused with the message below, every branch refused without
+`--freeze-source`, each child reading the source's RAM token, the source `frozen` and `exec` on it
+refused.
+
+On 2026-10-03, on v1.22.2, Windows 11 Home build 10.0.26200 UBR 9457, PowerShell driving the CLI through
 `Start-Process` so `machine start` and `machine branch` returned. A checkpoint file of a machine
 started without `--branchable` wrote 57 MiB in 43 s with a 3.4 s source pause, and `pause` and
 `resume` worked without it; with `--branchable`, a RAM counter read 52 before a pause and 56 after
