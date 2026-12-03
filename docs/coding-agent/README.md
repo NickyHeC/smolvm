@@ -91,6 +91,18 @@ wrote in `/workspace` appeared on the host owned by the host user, `git status` 
 mounted repo, `claude --dangerously-skip-permissions` was accepted as root, and `SSH_AUTH_SOCK`
 was set in the guest.
 
+On Linux aarch64 with v1.38.2 (2026-12-03, Lima `linux-kvm`, 11 GiB, nested on a 16 GiB Mac), two
+runs: the first start took 599 and 671 s, about a minute of it `apt-get` and most of the rest
+`npm install`. Claude Code 2.1.335 and OpenCode 1.19.6 ran, `git status` worked on the mounted repo,
+the forwarded key was listed, and the guest held only the placeholder. `claude -p hi` took 259 and
+254 s to print `Invalid API key`, while `curl` from the same machine got Anthropic's 401 in about
+a second, so the wait is the CLI on this host, not the network. A restart of the 4096 MiB machine,
+and the branch source's first start, failed both times with `no boot progress for 30 seconds`
+(install's `references/traps.md` has the measurements). With the source's `memory` set to 2048, in
+one run, it started in 557 s, `--count 3` made three children in 15 s, try-1's commit applied on
+the host with `git am`, two task branches took 5 s, and both headless `claude -p` runs printed
+`Invalid API key` within 408 s.
+
 On macOS arm64 with v1.36.0 (2026-11-23), `node:22-bookworm-slim`: the first start took 22 s with
 the image already pulled, installing Claude Code 2.1.330 and OpenCode 1.19.6. With `--credential`,
 the guest's variable held only a `SMOL_PLACEHOLDER_` value, the real value never appeared in the
