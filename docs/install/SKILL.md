@@ -142,11 +142,12 @@ included, so read the plain report first.
   fresh host.
 - **Intel Mac**: the installer accepts macOS 11 or later on Intel and then stops at the download,
   because no `darwin-x86_64` archive is published for v1.34.0; `preflight.sh` says so.
-- **Windows x86_64**: `references/windows.md`, **re-run on 2026-11-09 against v1.34.0** on
-  Windows 11 Home build 10.0.26200 UBR 9711, where it confirmed. The
+- **Windows x86_64**: `references/windows.md`, **re-run on 2026-12-02 against v1.38.2** on
+  Windows 11 Home build 10.0.26300 UBR 9974, where it confirmed. The
   three facts that break a Unix-shaped script are there: the zip unpacks into a nested versioned
-  folder, state lives in `%LOCALAPPDATA%\smolvm` and cannot be moved, and a script must never
-  capture `machine start` output because it never returns.
+  folder, state lives in `%LOCALAPPDATA%\smolvm` unless `SMOLVM_DATA_DIR` moves it, as it did on
+  v1.38.2, and a script must not capture `machine start` output through a file redirect, which
+  never returns.
 
 ## Eval prompts, and what they produced
 
