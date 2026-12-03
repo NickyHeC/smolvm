@@ -127,7 +127,7 @@ case "$kernel" in
         emit accel_access unknown
         emit offline_shape unavailable
         blocked=1
-        note "this script covers macOS and Linux. On Windows the --oci-cache bake did not complete on v1.22.2, so the offline shape is unavailable there too; see references/windows.md."
+        note "this script covers macOS and Linux. On Windows the --oci-cache bake produced no cache on v1.38.2, so the offline shape is unavailable there too; see references/windows.md."
         ;;
 esac
 
