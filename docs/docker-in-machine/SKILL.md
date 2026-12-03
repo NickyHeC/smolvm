@@ -8,11 +8,10 @@ description: Runs a Docker daemon inside a smolvm machine and shows it working t
 Verified on **smolvm v1.38.2** on macOS arm64 and Linux aarch64, 2026-12-02, and on **v1.34.0** on Linux x86_64, 2026-11-09. Done means `docker info` succeeds inside the guest, a nested container runs, and
 Docker's data sits on the ext4 storage disk rather than the rootfs overlay.
 
-**On Windows, up to and including v1.22.2, `dockerd` does not start in a machine.** The Windows
-guest kernel is built without bridge networking and POSIX message queues, so `dockerd` cannot
-create its default network and, forced past that, containers still cannot be created.
-`references/windows.md` has the evidence and the direct kernel probe, which gave the same answer on
-v1.22.2.
+**On Windows no container runs in a machine.** Up to and including v1.22.2 the guest kernel had
+neither bridge networking nor POSIX message queues, so `dockerd` could not create its default
+network. On v1.38.2 the bridge is there and `dockerd` starts, and every container still fails
+mounting `/dev/mqueue`. `references/windows.md` has the evidence and the direct kernel probe.
 
 ## Docker's data has to be on the machine's disk on every start
 
@@ -171,10 +170,10 @@ verified**: neither host used here has a `docker` client.
   as shipped passed every check, before and after a stop and start.
 - **Linux x86_64**: verified on v1.34.0, twice, on an NVIDIA A10 cloud host, with the Smolfile as
   shipped.
-- **Windows x86_64**: **does not run on v1.22.2**. A v1.14.2 run showed `dockerd` failing; on
-  2026-10-03 on v1.22.2 (Windows 11 Home build 10.0.26200 UBR 9457) the direct kernel probe in a
-  plain `alpine` guest gave `RTNETLINK answers: Not supported` for a bridge and `No such device` for
-  `mqueue`. `references/windows.md` has both.
+- **Windows x86_64**: **does not run on v1.38.2**. On 2026-12-02 (Windows 11 Home build
+  10.0.26300 UBR 9974) the packet's Smolfile brought `dockerd` up with its bridge network, and
+  `docker run` failed on `error mounting "mqueue"`; the kernel probe gave `bridge=0` and `No such
+  device` for `mqueue`. On v1.22.2 both were missing. `references/windows.md` has both runs.
 
 ## Eval prompts, and what they produced
 
@@ -204,11 +203,10 @@ trap above; `scripts/start-dockerd.sh` then brought it back to `result=docker_ok
 **3. "Can I do this on Windows?"**
 
 **No**, and the answer is short enough to give without running anything: the bundled guest kernel
-has `CONFIG_BRIDGE` and `CONFIG_POSIX_MQUEUE` both off, so `dockerd` fails on
-`error creating default "bridge" network: operation not supported`, and with `--bridge=none` the
-daemon comes up healthy while every container fails on `/dev/mqueue`. That result is from an
-earlier run on Windows 11 against v1.14.2, and the kernel probe on `references/windows.md` gave
-the same two answers on v1.22.2.
+has no `CONFIG_POSIX_MQUEUE`, so every container fails on `/dev/mqueue`. On v1.38.2 the daemon
+comes up with its bridge network and then no container starts; through v1.22.2 `CONFIG_BRIDGE` was
+off too, and `dockerd` failed on `error creating default "bridge" network: operation not
+supported`. `references/windows.md` has both runs.
 
 ## Re-verified on v1.38.2
 
@@ -274,8 +272,8 @@ Linux aarch64 at `memory = 1024`: the same lines.
 
 ## What was not run
 
-- **`dockerd` itself on Windows after v1.14.2.** The v1.22.2 answer is the kernel probe, not a
-  daemon run.
+- **`dockerd` on Windows more than once.** The v1.38.2 daemon run was one run; the v1.22.2 answer
+  is the kernel probe, not a daemon run.
 - **Driving the host-side `docker.sock` from a host `docker` client.** The socket is created and
   asserted; neither host here has a docker client to drive it with.
 - **Compose and Testcontainers themselves.** The packet verifies `docker info`, a nested container
