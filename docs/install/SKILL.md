@@ -5,11 +5,9 @@ description: Installs smolvm from a published release and proves the host can ac
 
 # Installing smolvm and proving it works
 
-Verified on **smolvm v1.34.0** on macOS arm64 and Linux x86_64, 2026-11-09, and on **v1.18.2** on Linux aarch64, 2026-09-24. Done means `smolvm --version` prints the release version **and** a throwaway VM has run
+Verified on **smolvm v1.38.2** on macOS arm64 and Linux aarch64, 2026-12-02, and on **v1.34.0** on Linux x86_64, 2026-11-09. Done means `smolvm --version` prints the release version **and** a throwaway VM has run
 one command and exited. A version number alone proves nothing: on every
 platform here there is at least one way for the install to succeed and every VM start to fail.
-The Linux aarch64 runs used the scripts of their date; this version's preflight and cleanup scripts ran
-on Linux aarch64 on v1.22.2 on 2026-10-03.
 
 `scripts/preflight.sh` reports the host as `key=value` lines and ends with `result=ready`,
 `result=not_installed` or `result=blocked`. Run it first, and run it again after the install if
@@ -136,7 +134,7 @@ included, so read the plain report first.
 
 ## Platform arms
 
-- **macOS arm64**: verified on v1.34.0. The path-length rule in `references/traps.md` applies before
+- **macOS arm64**: verified on v1.38.2. The path-length rule in `references/traps.md` applies before
   v1.35.4, and to a named network (`--network`) on every release.
 - **Linux aarch64**: verified on v1.38.2 and v1.18.2, and run once on v1.22.2 and on v1.34.0. **Linux x86_64**: verified on
   v1.34.0, twice, on an NVIDIA A10 cloud host. The `kvm` group check applies to every
@@ -172,6 +170,19 @@ boot succeeds.
 **3. "Set up smolvm somewhere throwaway so it does not touch my existing install, then remove
 it."** Install under a scratch `HOME`, then `install.sh --uninstall`; on v1.22.2 it printed
 `success: smolvm has been uninstalled`, and `find "$HOME" -iname '*smolvm*'` was empty afterwards.
+
+## Re-verified on v1.38.2
+
+Run 2026-12-02 PT against v1.38.2 from the published release, checksum checked, under a fresh
+isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`,
+and once on Lima `linux-kvm` (Ubuntu 24.04 aarch64, 11 GiB). On macOS: `result=not_installed`, the
+installer printed `Installing version: 1.38.2` and `Checksum verified`, then `result=ready`,
+`guest_kernel=Linux 6.18.60`, `result=boot_ok` and a clean cleanup. Under a `HOME` that puts the
+socket path at 207 bytes the preflight said `socket_path_status=aliased` and `result=ready`, and a
+VM booted with its state root (`SMOLVM_DATA_DIR`) that deep; a `machine run --network` under the
+same root failed with `path must be shorter than SUN_LEN`, and under a short root it ran. On Linux
+the same install, `KVM access verified`, then `result=boot_ok` with `guest_kernel=Linux 6.18.60` on
+the first boot.
 
 ## Re-verified on v1.34.0
 

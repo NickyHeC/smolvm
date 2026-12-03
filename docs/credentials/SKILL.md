@@ -5,14 +5,12 @@ description: Gives a workload in a smolvm machine an API key or token it can use
 
 # A credential the machine can use and never hold
 
-Verified on **smolvm v1.34.0** on macOS arm64 and Linux x86_64, 2026-11-09, and on **v1.18.2** on Linux aarch64, 2026-09-24, for everything that
-is decided on the host; on v1.29.0 on macOS arm64 **the substituted value also arrived at a real API**
-that echoes the headers it received, a dummy value. Done means the guest's variable is a placeholder, the value
+Verified on **smolvm v1.38.2** on macOS arm64 and Linux aarch64, 2026-12-02, and on **v1.34.0** on Linux x86_64, 2026-11-09, for everything that
+is decided on the host; on v1.38.2 on macOS arm64 **the substituted value also arrived at a real API**
+that answers only the right credentials, a test value. Done means the guest's variable is a placeholder, the value
 is nowhere in the guest, the machine's record or smolvm's database, TLS to the bound host goes
 through the machine's own CA, and a placeholder anywhere but a request header is refused before it
 leaves the host (from v1.27.0 a binding with `:body` also substitutes into a form body).
-The Linux aarch64 runs used the scripts of their date; this version's preflight and cleanup scripts ran
-on Linux aarch64 on v1.22.2 on 2026-10-03.
 
 `docs/credential-substitution.md` in the smolvm repository is how the feature works: bindings,
 where the value comes from, what the guest sees, what happens to each request, and the limits.
@@ -267,6 +265,17 @@ Create-time rules, both hosts, on v1.22.2: `*.example.com` and an IP address are
 with `is not reachable under the machine's network allow_hosts`. From v1.26.0 `*.example.com` is
 accepted, and an IP address is refused with `must be a lowercase DNS name, optionally` followed by
 the wildcard form.
+
+## Re-verified on v1.38.2
+
+Run 2026-12-02 PT against v1.38.2 from the published release, checksum checked, under a fresh
+isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`,
+and once on Lima `linux-kvm` (Ubuntu 24.04 aarch64, 11 GiB). Every step on both hosts, bound to
+`httpbin.org` with a test value: `result=contained` and `query_refused=ok (403)`. The `GET /headers`
+of step 4 came back with the placeholder from both `httpbin.org` and `postman-echo.com`, because the
+bound host's response is scrubbed from v1.35.0. On macOS a test value of `dXNlcjpwYXNz` sent as
+`Authorization: Basic` to `https://httpbin.org/basic-auth/user/pass` got `200`, and a literal
+placeholder that no binding issued got `403`.
 
 ## Re-verified on v1.34.1
 

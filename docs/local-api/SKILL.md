@@ -5,10 +5,8 @@ description: "Drives smolvm programmatically over its local HTTP API (smolvm ser
 
 # Driving smolvm over HTTP
 
-Verified on **smolvm v1.34.0** on macOS arm64 and Linux x86_64, 2026-11-09, and on **v1.18.2** on Linux aarch64, 2026-09-24. Done means a machine went through
+Verified on **smolvm v1.38.2** on macOS arm64 and Linux aarch64, 2026-12-02, and on **v1.34.0** on Linux x86_64, 2026-11-09. Done means a machine went through
 its whole lifecycle over HTTP and `GET /api/v1/machines/<name>` answers `NOT_FOUND` at the end.
-The Linux aarch64 runs used the scripts of their date; this version's preflight and cleanup scripts ran
-on Linux aarch64 on v1.22.2 on 2026-10-03.
 
 Two rules run through everything here, and both are the same shape: **a 200 is not a result.**
 
@@ -173,11 +171,11 @@ messages, and `branch-and-checkpoint` covers pause alongside checkpoints.
 
 ## Platform arms
 
-- **macOS arm64**: v1.34.0 and v1.29.0 over both, v1.27.3 over the Unix socket, and v1.22.2 over both.
+- **macOS arm64**: v1.38.2, v1.34.0 and v1.29.0 over both, v1.27.3 over the Unix socket, and v1.22.2 over both.
 - **Linux aarch64**: v1.18.2 over the Unix socket, 2026-09-24, `result=lifecycle_ok` with all
   eleven checks. The single v1.22.2 run failed only at `machines_empty`, the check that then
   required an empty machine list, on `image-seed-*` helpers an interrupted run had left listed. On
-  v1.23.0 the current script passed over the Unix socket, run once.
+  v1.23.0 the current script passed over the Unix socket, run once, and on v1.38.2 over both.
 - **Linux x86_64**: verified on v1.34.0, twice, on an NVIDIA A10 cloud host, over both transports.
 - **Windows x86_64**: `references/windows.md`, **re-run on 2026-11-09 against v1.34.0** on
   Windows 11 Home build 10.0.26200 UBR 9711, where the whole lifecycle passed over loopback TCP. A `unix://` listen is refused there.
@@ -213,6 +211,15 @@ POST /api/v1/machines {"name":"...","image":"alpine","network":true,"memory":102
 ```
 
 A 404 returns `{"error":"machine 'nope-does-not-exist' not found","code":"NOT_FOUND"}`.
+
+## Re-verified on v1.38.2
+
+Run 2026-12-02 PT against v1.38.2 from the published release, checksum checked, under a fresh
+isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`,
+and once on Lima `linux-kvm` (Ubuntu 24.04 aarch64, 11 GiB). Every step on both hosts, over the Unix
+socket and over TCP: `result=lifecycle_ok`; `serve openapi` wrote 62 paths. `serve start --listen
+0.0.0.0:<port>` without TLS was refused with the message naming `--tls-cert`, `--tls-key` and
+`--mtls-ca`.
 
 ## Re-verified on v1.34.0
 

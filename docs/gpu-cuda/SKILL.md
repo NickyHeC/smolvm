@@ -46,7 +46,7 @@ whether your user can open `/dev/kvm`, and the host's own `libcuda` count. **If 
 this machine run CUDA", the preflight answers it and nothing else needs to run.** `result=blocked`
 with `gpu_present=no` saves the most time, because on a host with no NVIDIA GPU the probe starts a
 VM, reaches a CPU emulation device and returns a passing round trip, which reads like a yes.
-Verified on macOS arm64 on v1.16.1, v1.18.2 and v1.22.2: `gpu_present=no` and `unsupported=cuda`;
+Verified on macOS arm64 on v1.16.1, v1.18.2, v1.22.2 and v1.38.2: `gpu_present=no` and `unsupported=cuda`;
 on v1.22.2 the note read `macOS has no CUDA driver, so --cuda has nothing to reach here.`
 
 **2. Run the probe.**
@@ -229,6 +229,17 @@ host_libcuda=0
 note=libcuda.so.1 is not in this host's loader cache; --cuda loads it on the host, and without it the guest reaches the CPU emulation device
 result=blocked
 ```
+
+## Re-verified on v1.38.2, the no-GPU path
+
+Run 2026-12-02 PT against v1.38.2 from the published release, checksum checked, under a fresh
+isolated `HOME` on macOS 27.2 arm64 (Apple M4), twice, the second time from a fresh `HOME`, and once
+on Lima `linux-kvm` (Ubuntu 24.04 aarch64, 11 GiB). On macOS the preflight said `gpu_present=no`
+and `result=blocked`, and the probe reached the emulation device, `roundtrip first 16 bytes match:
+True`, `device_kind=cpu_emulation` and `result=cpu_emulation_not_gpu`. On Linux the preflight said
+`gpu_present=no` and `result=blocked`, and the probe's 8192 MiB guest did not boot on this host,
+which the script named first. The Vulkan line in `docs/gpu.md` printed `Virtio-GPU Venus (Apple M4)`
+on macOS and `Virtio-GPU Venus (llvmpipe ...)` on Linux.
 
 ## Re-verified on v1.34.0, the GPU path
 
