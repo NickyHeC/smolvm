@@ -181,3 +181,9 @@ so the stripping is harmless and tells you nothing about a library problem.
   it still fails as `-22`, measured on v1.29.0, most likely because `control.sock` in the same
   directory is two bytes longer and is not checked. Keep `agent.sock` at 101 bytes or less; the
   preflight's `socket_path_status` check is unchanged.
+- **2026-12-02, v1.38.2 run.** On macOS 27.2 arm64, with a state root (`SMOLVM_DATA_DIR`) that
+  puts the agent socket path at 207 bytes, a VM booted, where the preflight then in use said
+  `socket_path_status=too_long` and `result=blocked` for a `HOME` that deep; it now blocks only a
+  binary older than v1.35.4 (#2234) and says `aliased` otherwise. `machine run --network` under
+  that root failed with `failed to lease a subnet on network '<name>': path must be shorter than
+  SUN_LEN`, and ran under a short one.
