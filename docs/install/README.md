@@ -34,9 +34,9 @@ shallow.
 ## Windows
 
 Download the `windows-x86_64` release, which bundles `krun.dll` and `libkrunfw.dll`, unzip it and
-run `smolvm.exe`. It needs the Windows Hypervisor Platform feature enabled. State cannot be
-relocated on Windows; `references/windows.md` has the three differences that break a Unix-shaped
-script.
+run `smolvm.exe`. It needs the Windows Hypervisor Platform feature enabled. On v1.38.2
+`SMOLVM_DATA_DIR` moved its state out of the profile; `references/windows.md` has the three differences that
+break a Unix-shaped script.
 
 ## Packaged installs
 
