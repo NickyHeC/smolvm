@@ -134,6 +134,6 @@ loss is real on Linux, and the Windows result is one run. Upload after a success
 
 ## Everything else about Windows
 
-State cannot be relocated and reached 30 GB in one session, `machine list` is not read-only, and
-PowerShell renders the exe's stderr as error records on a fully successful run. Those are in the
-`install` and `teardown` packets.
+State stays in the profile unless `SMOLVM_DATA_DIR` moves it, as on v1.38.2, and reached 30 GB
+in one session, `machine list` is not read-only, and PowerShell renders the exe's stderr as error
+records on a fully successful run. Those are in the `install` and `teardown` packets.

@@ -3,6 +3,27 @@
 **Not a Windows use case, and this is where the page stops.** The cause is in the bundled guest
 kernel, not in the procedure, so there is no configuration a user can reach for.
 
+## On v1.38.2: `dockerd` starts, and no container does
+
+Run on 2026-12-02 on Windows 11 Home build 10.0.26300 UBR 9974, guest kernel 6.18.60. The kernel
+probe below gave `bridge=0` twice, so bridge networking is now in the guest kernel, and
+`mount -t mqueue` still failed with `No such device`; `/proc/filesystems` has no `mqueue` line.
+The packet's own `assets/docker.smolfile` then ran once, by hand:
+
+```
+dockerd_up=True after_s=3.4 info=29.10.1 overlayfs
+/dev/vda  ...  /var/lib/docker
+docker pull -q alpine                        docker.io/library/alpine:latest
+docker network ls                            bridge, host, none
+docker run --rm alpine echo NESTED_OK        error mounting "mqueue" to rootfs at "/dev/mqueue" ... no such device
+docker run --rm --network=host alpine ...    the same
+```
+
+So the daemon comes up with its default bridge network and its data on the machine's disk, and
+every container fails at `/dev/mqueue`. **One kernel option is missing now, not two**:
+`CONFIG_POSIX_MQUEUE`. The answer to "can I do this on Windows" is still no. The record below is
+the v1.14.2 run, from when both options were off.
+
 Established on Windows 11 Home build 26200 x86_64 against smolvm v1.14.2. **A re-run was attempted
 on 2026-09-11 against v1.14.6** on Windows 11 Home build 10.0.26200.0 UBR 9445 and **never reached
 the question**: both attempts died pulling the image.
@@ -94,12 +115,13 @@ any new build: it costs one small pull and answers in seconds.
 
 **Run on v1.22.2 on 2026-10-03** on Windows 11 Home build 10.0.26200 UBR 9457, guest kernel 6.12.95: the bridge gave
 `RTNETLINK answers: Not supported` and the mount `mounting mqueue on /dev/mqueue failed: No such
-device`, so both options are still off and this page stands.
+device`, so both options were off then. On v1.38.2 the bridge gave `0` and the mount still failed,
+which is the case the section at the top of this page covers.
 
 ## What would change this
 
-A libkrunfw Windows config change turning on `CONFIG_BRIDGE` and `CONFIG_POSIX_MQUEUE`. Nothing in
-smolvm. Until then, use the `dev-env` or `local-api` packets on Windows and run containers
+A libkrunfw Windows config change turning on `CONFIG_POSIX_MQUEUE`; `CONFIG_BRIDGE` is already on
+by v1.38.2. Nothing in smolvm. Until then, use the `dev-env` or `local-api` packets on Windows and run containers
 somewhere else.
 
 `guides/docker-in-a-machine.md` carries no platform note and reads as applying to every host

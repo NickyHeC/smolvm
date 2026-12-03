@@ -187,11 +187,11 @@ that a hard kill left; `smolvm serve` and the SDKs still leave it on an interrup
   v1.22.2, and partly on v1.38.2, where `verify-clean.sh` said `result=dirty` for the run's own
   ephemeral record and the `--force` delete that cleared it came from a separate repeat run.
 - **Linux x86_64**: the scripts ran on v1.34.0, twice, on an NVIDIA A10 cloud host.
-- **Windows x86_64**: `references/windows.md`, **re-run on 2026-11-09 against v1.34.0** on
-  Windows 11 Home build 10.0.26200 UBR 9711 as the cleanup after runs that had created
+- **Windows x86_64**: `references/windows.md`, **re-run on 2026-12-02 against v1.38.2** on
+  Windows 11 Home build 10.0.26300 UBR 9974 as the cleanup after runs that had created
   machines, packs and bakes, after which the profile matched its listing from before them. The
-  scripts are bash and do not run there. State cannot be relocated there, and one set of runs left
-  30 GB in `%LOCALAPPDATA%\smolvm`.
+  scripts are bash and do not run there. On v1.38.2 `SMOLVM_DATA_DIR` moved the state;
+  without it two passes of runs left 63 GB apparent in `%LOCALAPPDATA%\smolvm`.
 - **Kubernetes nodes**: `references/kubernetes.md`. The sweep was verified on Ubuntu 22.04 x86_64
   with k3s on v1.14.2, not re-run since; the lines for the `RuntimeClass`, the node label and the
   drop-in are read from the repository's k3s scripts at v1.22.2 and were not run.
