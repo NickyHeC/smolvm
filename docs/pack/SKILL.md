@@ -206,9 +206,11 @@ Full detail with the evidence in `references/traps.md`. The ones that cost the m
   v1.18.0, and `create --from` restores the newest generation a checkpoint carries; `--at ~N` picks an earlier
   one, which `branch-and-checkpoint` covers.
 - **`machine create --from` takes every option `--image` takes, and a Smolfile (`-s`).** The pack's
-  CPUs, memory, command, environment, working directory, user, network, GPU and CUDA are defaults: a
+  CPUs, memory, command, environment, working directory, user, network and GPU are defaults: a
   flag replaces them, `-e` merges by name, and a command after `--` replaces the packed entrypoint and
-  command together. A secret the pack names has to be bound with `--secret-*` of the same name. A live
+  command together. From v1.38.3 the pack's CUDA is only a request (#2538): the guest reaches the
+  host's CUDA only when the command that runs it passes `--cuda` (`references/traps.md`,
+  Corrections). A secret the pack names has to be bound with `--secret-*` of the same name. A live
   checkpoint fixes its CPUs, memory, disks, devices, mounts, guest ports, DNS and workload, and a flag
   asking for something else fails naming it (`cpus cannot be set when restoring a live checkpoint`);
   its egress policy, host ports, labels, environment, stop, health and restart settings can be set.
@@ -252,8 +254,8 @@ Full detail with the evidence in `references/traps.md`. The ones that cost the m
   memory was not what failed, so read the memory lines as hints about the helper VMs only.
 - **Linux x86_64**: the scripts verified on v1.34.0, twice, on an NVIDIA A10 cloud host; the
   branched and restored cases rest on v1.14.6, in the material behind this packet.
-- **Windows x86_64**: `references/windows.md`, **re-run on 2026-12-02 against v1.38.2** on
-  Windows 11 Home build 10.0.26300 UBR 9974: both paths pack and run, through the stub's
+- **Windows x86_64**: `references/windows.md`, **re-run on 2026-12-04 against v1.39.0** on
+  Windows 11 Home build 10.0.26300 UBR 9974, as on v1.38.3 the same day and v1.38.2 on 2026-12-02: both paths pack and run, through the stub's
   `run --`, `pack run --sidecar` and `machine create --from`, with the marker read back out of a
   `--from-vm` artifact, and `--single-file` too. From v1.18.2 to v1.22.2 every artifact failed
   extracting its first layer with `os error 123`. From v1.38.0 `--output <name>` writes

@@ -2,6 +2,7 @@
 
 ## Contents
 
+- On v1.39.0 and v1.38.3 nothing on this page changed
 - On v1.38.2 the stub is named `.exe` for you
 - On v1.34.0 artifacts run again
 - From v1.18.2 to v1.22.2 an artifact could not be run here
@@ -13,13 +14,38 @@
 - The trap that makes `pack run` look broken
 - What was never run here
 
-**Re-run on 2026-12-02 against smolvm v1.38.2** on Windows 11 Home build 10.0.26300 UBR 9974
-x86_64 (Intel Core Ultra 9 185H, 31.6 GB), in an elevated session, twice; the next section has
-that run, and the one after it the 2026-11-09 run against v1.34.0 on build 10.0.26200 UBR 9711.
+**Re-run on 2026-12-04 against smolvm v1.39.0** on Windows 11 Home build 10.0.26300 UBR 9974
+x86_64 (Intel Core Ultra 9 185H, 31.6 GB), in an elevated session, twice, as against v1.38.3 the
+same day; the next section has both runs, the one after it the 2026-12-02 run against v1.38.2 on the same host, and the one after
+that the 2026-11-09 run against v1.34.0 on build 10.0.26200 UBR 9711.
 "What was verified" is from the earlier v1.14.2 run on the same host, and its image path and sizes
 were not measured again. The sections after it are the **2026-09-11 run against v1.14.6** on
 Windows 11 Home build 10.0.26200.0 UBR 9445. `scripts/*.sh` are bash and do not run there, so
 every command below was issued by hand from PowerShell.
+
+## On v1.39.0 and v1.38.3 nothing on this page changed
+
+On v1.39.0 every line of the v1.38.3 transcript below read the same, in both runs; the second
+run's `pack create` took 9.1 s for a 51954539-byte `wpack.exe`, `named.exe run` 5.7 s, and
+`single.exe` was 73169190 bytes. The pack cache held 2482 and 3175.4 MB after each run.
+
+On v1.38.3 every way of running an artifact worked as on v1.38.2, in both runs; the second run's
+numbers:
+
+```
+pack create --image alpine --output wpack      8.0 s, wpack.exe 51828600 bytes, wpack.exe.smolmachine 20730988
+pack run --sidecar wpack.exe.smolmachine -- sh -c "echo PACK_RUN_OK"   PACK_RUN_OK, 3.4 s
+wpack run -- sh -c "echo STUB_NOEXT_OK"   (from cmd, which finds wpack.exe)   STUB_NOEXT_OK
+named.exe run -- sh -c "echo STUB_RUN_OK; uname -sr"                    STUB_RUN_OK, Linux 6.18.60, 5.8 s
+machine create --from wpack.exe.smolmachine, start, exec                FROM_PACK_OK, x86_64
+pack create --from-vm (stopped source), then pvm.exe run -- cat /root/marker.txt   FROMVM_MARKER_1204
+pack create --single-file --output single.exe, then single.exe run      SINGLE_OK, 72466736 bytes, no sidecar
+```
+
+`--output wpack` still writes `wpack.exe` and `wpack.exe.smolmachine`, `p.exe -- sh -c ...` and a
+`--from-vm` pack of a running machine are refused with the same messages, `pack run` under
+`Start-Process -RedirectStandardOutput` printed `SP_PACK_OK`, and the pack cache held 2470.6 MB
+after each run.
 
 ## On v1.38.2 the stub is named `.exe` for you
 
