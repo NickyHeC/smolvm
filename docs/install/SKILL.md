@@ -61,8 +61,8 @@ To install without touching an existing one, point `HOME` at a scratch directory
 smolvm uses moves with it on macOS, and on Linux once `XDG_DATA_HOME` and `XDG_CACHE_HOME` are
 unset, since both outrank `HOME` there. Keep that directory shallow on macOS if you use a named
 network (`--network`) or a release before v1.35.4. On Windows `HOME` does not move smolvm's state.
-`SMOLVM_DATA_DIR=<root>` moved it to `<root>\AppData\Local\smolvm` on v1.38.2, the one release
-that ran it there; `--state-dir`, which sets the same variable, was not run there. Otherwise it
+`SMOLVM_DATA_DIR=<root>` moved it to `<root>\AppData\Local\smolvm` from v1.38.2 to v1.39.0, the
+releases that ran it there, and `--state-dir <root>` did the same on v1.38.3 and v1.39.0. Otherwise it
 stays in `%LOCALAPPDATA%\smolvm`. See `references/layout.md`.
 
 Windows does not use this installer. See `references/windows.md`.
@@ -142,11 +142,12 @@ included, so read the plain report first.
   fresh host.
 - **Intel Mac**: the installer accepts macOS 11 or later on Intel and then stops at the download,
   because no `darwin-x86_64` archive is published for v1.34.0; `preflight.sh` says so.
-- **Windows x86_64**: `references/windows.md`, **re-run on 2026-12-02 against v1.38.2** on
-  Windows 11 Home build 10.0.26300 UBR 9974, where it confirmed. The
+- **Windows x86_64**: `references/windows.md`, **re-run on 2026-12-04 against v1.39.0** on
+  Windows 11 Home build 10.0.26300 UBR 9974, where it confirmed, as on v1.38.3 the same day and on
+  v1.38.2 on 2026-12-02. The
   three facts that break a Unix-shaped script are there: the zip unpacks into a nested versioned
   folder, state lives in `%LOCALAPPDATA%\smolvm` unless `SMOLVM_DATA_DIR` moves it, as it did on
-  v1.38.2, and a script must not capture `machine start` output through a file redirect, which
+  v1.38.2 to v1.39.0, and a script must not capture `machine start` output through a file redirect, which
   never returns.
 
 ## Eval prompts, and what they produced
