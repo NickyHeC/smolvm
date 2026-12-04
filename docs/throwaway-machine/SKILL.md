@@ -225,10 +225,11 @@ Read these when the situation calls for them; they are not needed for a normal r
   the offline route (#1819). Before v1.20.2 the offline shape is unavailable (#1192, reproduced
   3 of 3 on v1.18.2), and `references/macos.md` gives the routes run on v1.18.2.
 - **Windows x86_64**: the offline shape is unavailable for a different reason, the bake never
-  produces a cache. `references/windows.md`, **re-run on 2026-12-02 against v1.38.2** on Windows 11
-  Home build 10.0.26300 UBR 9974: the mount, the artifact directory and the network-off refusal
-  confirmed, the bake failed in about 12 s with `bake did not produce ...layer.smolmachine`, with
-  or without a mount, where through v1.34.0 it hung, and a plain foreground run whose CLI was
+  produces a cache. `references/windows.md`, **re-run on 2026-12-04 against v1.38.3** on Windows 11
+  Home build 10.0.26300 UBR 9974, as on v1.38.2 on 2026-12-02: the mount, the artifact directory
+  and the network-off refusal confirmed, the bake failed in 13 to 17 s with `bake did not produce
+  ...layer.smolmachine`, with or without a mount, where through v1.34.0 it hung (#2541, merged
+  after v1.38.3, fixes the name), and a plain foreground run whose CLI was
   killed left its VM running (on v1.22.2, by Ctrl-C too).
 
 ## Eval prompts, and what they produced

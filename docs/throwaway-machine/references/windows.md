@@ -3,6 +3,7 @@
 ## Contents
 
 - What was verified
+- On v1.38.3
 - On v1.38.2
 - On v1.34.0
 - On v1.22.2
@@ -10,9 +11,9 @@
 - What a Windows run has to do instead
 - The reaper on Windows
 
-**Re-run on 2026-12-02 against smolvm v1.38.2** on Windows 11 Home build 10.0.26300 UBR 9974
-x86_64, in an elevated session, twice; the section "On v1.38.2" below has that run, and "On
-v1.34.0" and "On v1.22.2" the ones before it. The rest of this page
+**Re-run on 2026-12-04 against smolvm v1.38.3** on Windows 11 Home build 10.0.26300 UBR 9974
+x86_64, in an elevated session, twice; the section "On v1.38.3" below has that run, and "On
+v1.38.2", "On v1.34.0" and "On v1.22.2" the ones before it. The rest of this page
 is the **2026-09-11 run against v1.14.6** on build 10.0.26200.0 UBR 9445, also elevated. The host mount, the artifact-out directory and the network-off
 refusal all behaved as recorded below, and the bake still never produces a cache. The transcripts below
 are from the earlier v1.14.2 run except where a v1.14.6 line is quoted. `scripts/*.sh` are
@@ -52,6 +53,20 @@ Error: fetching manifest docker.io/library/python:3.12-alpine: ... network is un
 Hint: networking is disabled. Add --net to enable image pulls:
   smolvm machine run --net --image python:3.12-alpine ...
 ```
+
+## On v1.38.3
+
+- **The mount, the artifact directory and the network-off refusal held**, in both runs: the
+  command above printed `ws_blocked` in 5.4 and 4.1 s, the host's `result.txt` read `42`, there was
+  no `EVIL` in the repo, and a run without `--net` stopped at the pull with the same hint.
+- **The bake still fails** with `bake did not produce ...\layer.smolmachine`, in 13 to 17 s, three
+  times: with no mount in both runs, and with a `:ro` mount in the first. In the second run the
+  mounted bake stopped earlier, at Docker Hub's anonymous pull limit (`TOOMANYREQUESTS`), so it
+  says nothing about the bake. No `init-bake-*` machine was left listed. #2541, merged on
+  2026-12-04 after v1.38.3, makes the bake look for the sidecar by pack's naming rule, `.exe` on
+  Windows; no release carries it yet, so the offline shape is still unavailable on v1.38.3.
+- **A plain foreground `machine run` still leaves its VM running when the CLI is killed**, listed
+  as `vm-<id> running (eph)`, in both runs, and `machine stop` on that name ended its `_boot-vm`.
 
 ## On v1.38.2
 
@@ -148,8 +163,8 @@ The `pack run` path spawns a detached `_boot-vm` with `DETACHED_PROCESS | CREATE
 and measured on the tested host, that child survives a real Ctrl-C and a kill of the CLI: about
 365 MB, invisible to `machine ls`. Only killing the child ends it.
 
-The plain foreground `machine run` orphans too, measured on v1.22.2 and again on v1.38.2 above: the source has no
-parent-death arming on Windows, the watchdog is Unix-only and the plain `_boot-vm` spawn is also
+The plain foreground `machine run` orphans too, measured on v1.22.2 and again on v1.38.2 and
+v1.38.3 above: the source has no parent-death arming on Windows, the watchdog is Unix-only and the plain `_boot-vm` spawn is also
 detached. Unlike the pack-run child, it stays in `machine list` as `running (eph)`. So a Windows
 port of `scripts/cleanup.sh` should reap every VM process it started rather than only the ones from
 the cached route, which is the opposite of the Linux split in `references/traps.md`.
