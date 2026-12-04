@@ -120,7 +120,7 @@ case "$kernel" in
         emit accel unknown
         emit accel_access unknown
         blocked=1
-        note "this script covers macOS and Linux. On Windows the commands ran by hand on v1.38.2, and machine exec -i passes no piped input there; see references/platforms.md."
+        note "this script covers macOS and Linux. On Windows the commands ran by hand on v1.39.0, and machine exec -i passes no piped input there; see references/platforms.md."
         ;;
 esac
 

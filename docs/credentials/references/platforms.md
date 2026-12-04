@@ -2,7 +2,7 @@
 
 | | macOS arm64 | Linux aarch64 | Linux x86_64 | Windows x86_64 |
 |---|---|---|---|---|
-| run here | every script, v1.22.2 and v1.18.2 | every script, v1.18.2 | not run | by hand, v1.38.2 and v1.34.0 |
+| run here | every script, v1.22.2 and v1.18.2 | every script, v1.18.2 | not run | by hand, v1.39.0, v1.38.3, v1.38.2 and v1.34.0 |
 | default backend with a binding | virtio-net | virtio-net | not run | intercepted |
 | `--net-backend tsi` with a binding | intercepted | intercepted | not run | intercepted |
 | `krun_set_stream_intercept` in the release libkrun | yes (`libkrun.dylib`) | yes (`libkrun.so`) | not checked | yes (`krun.dll`) |
@@ -24,8 +24,9 @@ harmless.
 
 ## Windows x86_64
 
-Windows 11 Home build 10.0.26300 UBR 9974, v1.38.2, 2026-12-02, elevated PowerShell, twice; and
-build 10.0.26200 UBR 9711, v1.34.0, 2026-11-09, with the same answers. The scripts are bash, so
+Windows 11 Home build 10.0.26300 UBR 9974, v1.39.0 and v1.38.3, 2026-12-04, and v1.38.2,
+2026-12-02, elevated PowerShell, twice on each; and build 10.0.26200 UBR 9711, v1.34.0, 2026-11-09, with the same
+answers. The scripts are bash, so
 their commands were issued by hand, with a random throwaway value in the host variable and
 `example.com` as the bound host. The guest variable held a `SMOL_PLACEHOLDER_` value; the guest
 saw the credential CA, `issuer=O=smolvm machine credentials, CN=smolvm smolskill-cred credential
@@ -37,10 +38,10 @@ the credential CA.
 
 **The guest search in `verify-containment.sh` cannot run there.** It hands the value to the guest
 on standard input through `machine exec -i`, and on Windows `exec -i` forwards nothing from a pipe
-or a file: on v1.38.2 as on v1.34.0, `cat` and `head -n1` were still waiting after 30 s, with the
-input redirected by `Start-Process`, by `cmd`'s `<` and by a PowerShell pipe. The client waits
+or a file: on v1.39.0 as on v1.38.3, v1.38.2 and v1.34.0, `cat` and `head -n1` were still waiting after
+30 s, with the input redirected by `Start-Process`, by `cmd`'s `<` and by a PowerShell pipe. The client waits
 only on console input there (`poll_io` and `console_input_has_key`,
-`src/agent/terminal.rs:488-621` at v1.38.2). Search for a part of the
+`src/agent/terminal.rs:488-621` at v1.39.0). Search for a part of the
 value that is not secret instead: with a value that began with a fixed prefix, `grep -rlF
 <prefix>` over the same guest paths found 0 files.
 
