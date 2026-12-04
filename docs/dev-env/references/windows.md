@@ -1,13 +1,14 @@
 # A dev machine on Windows
 
-**Re-run on 2026-12-02 against smolvm v1.38.2** on Windows 11 Home build 10.0.26300 UBR 9974
+**Re-run on 2026-12-04 against smolvm v1.38.3** on Windows 11 Home build 10.0.26300 UBR 9974
 x86_64 (Intel Core Ultra 9 185H, 31.6 GB), in an elevated session, twice, with the packet's own
-`assets/dev.smolfile`: the first start in 3.8 s, `init_ran_as=root`, `exec_user=app`,
-`workdir=/app`, requests 2.34.2, then three stops and starts, each stop in 0.4 to 0.5 s and each
-start in 0.6 s with `Init already completed, skipping 3 command(s)`, and after every start the
-marker, requests 2.34.2, the `$HOME` and `/storage` files read back, `/tmp` read `WIPED`, and
+`assets/dev.smolfile`: the first start in 4.7 and 4.4 s, `init_ran_as=root`, `exec_user=app`,
+`workdir=/app`, requests 2.34.2, then three stops and starts, each stop in 0.5 to 0.7 s and each
+start in 0.6 to 1.3 s with `Init already completed, skipping 3 command(s)`, and after every start
+the marker, requests 2.34.2, the `$HOME` and `/storage` files read back, `/tmp` read `WIPED`, and
 `init` counted once. **A dev machine on Windows survives a stop and a start**, so the use case
-holds there as it does on Unix, as it did on v1.34.0 and v1.22.2. The transcripts below are from
+holds there as it does on Unix, as it did on v1.38.2 (2026-12-02, the first start in 3.8 s),
+v1.34.0 and v1.22.2. The transcripts below are from
 the **2026-09-11 run against v1.14.6** on build 10.0.26200 UBR 9445.
 
 The timings in the next section are from the earlier run on the same host, on v1.14.2, and were
@@ -66,17 +67,18 @@ network device, however many ports**, so four mounts plus two ports failed while
 booted. A dev machine with a source tree, a cache, a build output and a config mounted was at the
 limit before it published a port.
 
-v1.23.0 ships a libkrun whose x86_64 guests have IRQs 5 to 23 (#1521). On v1.38.2 ten mounts, and
-eight mounts with two published ports, boot on the tested host, so on a current release the limit
+v1.23.0 ships a libkrun whose x86_64 guests have IRQs 5 to 23 (#1521). On v1.38.3, as on
+v1.38.2, ten mounts, and eight mounts with two published ports, boot on the tested host, so on a
+current release the limit
 no longer shapes a dev machine. Before v1.23.0, keep to four mounts.
 
 ## An idle dev machine keeps a core busy
 
 The Smolfile sets `net = true`, and on Windows a machine with networking on uses about one host
-core while its workload sleeps: 0.94 to 0.95 of a core over ten seconds on v1.38.2, in each of
-two runs, measured on that machine's own `_boot-vm` process. A machine without `--net` idled at
-0.02. This is
-[smolvm#2467](https://github.com/smol-machines/smolvm/issues/2467), open on 2026-12-02; stop a
+core while its workload sleeps: 1.02 and 0.91 of a core over ten seconds on v1.38.3, one per
+run, and 0.94 to 0.95 on v1.38.2, measured on that machine's own `_boot-vm` process. A machine
+without `--net` idled at 0.02 on v1.38.2. This is
+[smolvm#2467](https://github.com/smol-machines/smolvm/issues/2467), open on 2026-12-04; stop a
 dev machine that is not in use.
 
 ## Driving it from a script
@@ -87,4 +89,4 @@ dev machine that is not in use.
 the `install` packet's `references/windows.md`.
 
 A dev machine's disks land in `%LOCALAPPDATA%\smolvm`, or under the `SMOLVM_DATA_DIR` root as on
-v1.38.2, and have to be removed by hand. See the `teardown` packet.
+v1.38.2 and v1.38.3, and have to be removed by hand. See the `teardown` packet.

@@ -24,7 +24,7 @@ scripts/preflight.sh
 
 Read-only. `restart_after_stop=verified` on macOS and Linux. The script covers macOS and Linux
 only; elsewhere it prints `unknown` and a note pointing at `references/windows.md`, where a stopped
-machine starts again on v1.14.6 and v1.22.2.
+machine starts again from v1.14.6 to v1.38.3.
 
 **2. Declare the machine.** `assets/dev.smolfile` is a working starting point, and the one
 `verify-persistence.sh` is written against: it asserts the `app` user and the `/app` workdir that
@@ -172,11 +172,11 @@ Full detail in `references/traps.md`. The ones that cost the most:
 - **macOS arm64**: the scripts were run here on v1.38.2 and v1.34.0 as shipped, and every check passed.
 - **Linux x86_64**: verified on v1.34.0, twice, on an NVIDIA A10 cloud host, with the Smolfile as
   shipped.
-- **Windows x86_64**: `references/windows.md`, **re-run on 2026-12-02 against v1.38.2** on
-  Windows 11 Home build 10.0.26300 UBR 9974. Create, three stops and three starts, with a marker read back after each start: **a
+- **Windows x86_64**: `references/windows.md`, **re-run on 2026-12-04 against v1.38.3** on
+  Windows 11 Home build 10.0.26300 UBR 9974, as on v1.38.2 on 2026-12-02. Create, three stops and three starts, with a marker read back after each start: **a
   stopped machine starts again and its state survives**, as on v1.14.6, where on v1.14.2 it did
   not. That page also carries the WHP device ceiling a Windows preflight needed through v1.22.2,
-  four `-v` mounts and three when a port is published; v1.38.2 boots ten, or eight with two ports.
+  four `-v` mounts and three when a port is published; v1.38.3 boots ten, or eight with two ports.
 
 ## Eval prompts, and what they produced
 
@@ -294,9 +294,9 @@ verified on v1.18.2, at `memory = 1024`.
 
 ## What was not run
 
-- **Windows beyond the restart.** The v1.38.2 run covered create, three stops and starts, the
+- **Windows beyond the restart.** The v1.38.3 run covered create, three stops and starts, the
   marker and `init` running once; the WHP device ceiling was confirmed by the `install`
-  packet's Windows run on 2026-12-02.
+  packet's Windows run on 2026-12-04.
 - **`init` after a checkpoint restore.** Nowhere, on any platform.
 - **The `USER` interaction still settling.** `init` runs as root on v1.22.2, and whether the
   image's own `USER` still governs it in some paths is open as
