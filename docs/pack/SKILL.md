@@ -252,8 +252,8 @@ Full detail with the evidence in `references/traps.md`. The ones that cost the m
   memory was not what failed, so read the memory lines as hints about the helper VMs only.
 - **Linux x86_64**: the scripts verified on v1.34.0, twice, on an NVIDIA A10 cloud host; the
   branched and restored cases rest on v1.14.6, in the material behind this packet.
-- **Windows x86_64**: `references/windows.md`, **re-run on 2026-12-02 against v1.38.2** on
-  Windows 11 Home build 10.0.26300 UBR 9974: both paths pack and run, through the stub's
+- **Windows x86_64**: `references/windows.md`, **re-run on 2026-12-04 against v1.38.3** on
+  Windows 11 Home build 10.0.26300 UBR 9974, as on v1.38.2 on 2026-12-02: both paths pack and run, through the stub's
   `run --`, `pack run --sidecar` and `machine create --from`, with the marker read back out of a
   `--from-vm` artifact, and `--single-file` too. From v1.18.2 to v1.22.2 every artifact failed
   extracting its first layer with `os error 123`. From v1.38.0 `--output <name>` writes
