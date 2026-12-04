@@ -10,15 +10,19 @@
 - When a boot fails, read the guest console before cleaning up
 - Other Windows behaviour worth knowing at install time
 
-**Re-run on 2026-12-02 against smolvm v1.38.2** on Windows 11 Home build 10.0.26300 UBR 9974
+**Re-run on 2026-12-04 against smolvm v1.38.3** on Windows 11 Home build 10.0.26300 UBR 9974
 x86_64 (Intel Core Ultra 9 185H, 31.6 GB), in an elevated session, twice: the preflight, the
-checksum, the boot (`HELLO_FROM_WINDOWS`, `Linux 6.18.60 x86_64`, 3.6 and 5.6 s) and the device
-ceiling all confirmed. Two things differ from the v1.34.0 page. **State was moved** with
+checksum, the boot (`HELLO_FROM_WINDOWS`, `Linux 6.18.60 x86_64`, 6.3 and 5.9 s), the device
+ceiling, `SMOLVM_DATA_DIR` and both halves of the captured-output trap read as on v1.38.2, and
+`--state-dir`, not run before, puts state where the variable does (section 4).
+
+**Re-run on 2026-12-02 against v1.38.2** on the same host, twice: the preflight, the checksum,
+the boot (3.6 and 5.6 s) and the device ceiling confirmed. Two things differ from the v1.34.0 page. **State was moved** with
 `SMOLVM_DATA_DIR` (section 4), which that page said could not be done, and **the captured-output
 trap is narrower**: a PowerShell pipe returns, a `cmd /c` file redirect still blocks (section 5).
 A `machine run` without `--net` still
 stops at the pull with `Hint: networking is disabled`, while a machine created without `--net`
-starts once the image is cached. The install step and the boot below are v1.38.2's; the other
+starts once the image is cached. The install step and the boot below are v1.38.3's; the other
 transcripts are from the **2026-09-11 run against v1.14.6** on build 10.0.26200 UBR 9445, where
 everything read the same apart from the version. The outputs are reproduced verbatim. Treat it as a record of a run, not as a promise about your host.
 
@@ -66,15 +70,15 @@ unprivileged path could not be exercised.
 Windows does not use `install.sh`.
 
 ```powershell
-$v = '1.38.2'   # the newest release; this is the one last verified here
+$v = '1.38.3'   # the newest release; this is the one last verified here
 Invoke-WebRequest -Uri "https://github.com/smol-machines/smolvm/releases/download/v$v/smolvm-$v-windows-x86_64.zip" -OutFile "$dir\smolvm.zip"
 Invoke-WebRequest -Uri "https://github.com/smol-machines/smolvm/releases/download/v$v/checksums.sha256" -OutFile "$dir\checksums.sha256"
 (Get-FileHash -Algorithm SHA256 -LiteralPath "$dir\smolvm.zip").Hash
 Expand-Archive -LiteralPath "$dir\smolvm.zip" -DestinationPath "$dir\dist"
 ```
 
-Observed on v1.38.2: 46797579 bytes, SHA256
-`5e0b16f871c0927ee674fae1100e4da49455c383dbc8dc634006f662d2169163`, matching the release
+Observed on v1.38.3: 46814514 bytes, SHA256
+`6035280aa647fe9a9deeed5dd4604ebdbf8f66bec80908fc921ae743b537fb9b`, matching the release
 checksums exactly. The folder holds `smolvm.exe`, `krun.dll`, `libkrunfw.dll`,
 `agent-rootfs.tar.gz`, the two 512 MiB disk templates and a `README.txt` whose "not yet supported
 on Windows" line reads: GPU acceleration, branches without `--freeze-source`, `checkpoint --store`.
@@ -84,7 +88,7 @@ on Windows" line reads: GPU acceleration, branches without `--freeze-source`, `c
 flat layout fails here, and the failure looks like a bad download.
 
 ```powershell
-& "$dir\dist\smolvm-$v-windows-x86_64\smolvm.exe" --version   # smolvm 1.38.2
+& "$dir\dist\smolvm-$v-windows-x86_64\smolvm.exe" --version   # smolvm 1.38.3
 ```
 
 ## 3. Prove the boot
@@ -96,7 +100,7 @@ flat layout fails here, and the failure looks like a bad download.
 Observed, including the image pull:
 
 ```
-Starting ephemeral machine (vm-63d2964c)...
+Starting ephemeral machine (vm-9b65afbc)...
 Pulling image alpine... done.
 HELLO_FROM_WINDOWS
 Linux 6.18.60 x86_64
@@ -110,10 +114,10 @@ assertion that proves it is a VM.
 smolvm writes to `%LOCALAPPDATA%\smolvm` (`server\`, `rootfs\`, `vms\`), and beside it to
 `%LOCALAPPDATA%\smolvm-image-archives`, `smolvm-pack` and `smolvm-libs` once those paths are
 used. Pointing `$env:LOCALAPPDATA` at a scratch directory changes nothing: smolvm resolves the
-known folder through the Windows API, which ignores the variable, and on v1.38.2 the scratch
-directory stayed empty.
+known folder through the Windows API, which ignores the variable, and on v1.38.3 and v1.38.2 the
+scratch directory stayed empty.
 
-**On v1.38.2 `SMOLVM_DATA_DIR` moved it.** Set to a directory, it becomes the root that stands
+**On v1.38.2 and v1.38.3 `SMOLVM_DATA_DIR` moved it.** Set to a directory, it becomes the root that stands
 in for the profile, so state lands in `<root>\AppData\Local\smolvm`, and the image archives, the
 pack cache and the stub libraries in `smolvm-image-archives`, `smolvm-pack` and `smolvm-libs`
 beside it:
@@ -123,12 +127,17 @@ $env:SMOLVM_DATA_DIR = "$dir\state"
 & $exe machine run --net --image alpine -- sh -c "echo ROOTED_BOOT_OK; uname -r"
 ```
 
-On v1.38.2 that boot took 4.6 to 5.7 s, and under the root a persistent machine started and ran
+On v1.38.3 that boot took 7.1 and 4.4 s (4.6 to 5.7 s on v1.38.2), and in each run under the
+root a persistent machine started and ran
 `exec`, a machine without `--net` started from a host-fetched image, and a packed stub ran. The
 real profile was not written: its database's modification time and the three side directories'
 were the same before and after, and a `machine list` without the variable showed no machines.
-Removing the root removed the run. `--state-dir` sets the same variable for every command but was
-not run here.
+Removing the root removed the run.
+
+`--state-dir <dir>` on a command does the same on v1.38.3: `machine create --state-dir <dir>` made
+`<dir>\AppData\Local\smolvm`, not `<dir>` itself (#2432, open), a `machine list` without the flag
+showed no machines, and the machine started in 8.6 and 7.8 s and ran `exec`. Pass the flag on every
+command that touches that machine.
 
 Either way, teardown removes the tree by hand: it reached **30762 MB** of apparent size in one
 session, since each machine's storage and overlay images are sparse files with 20 GiB and 10 GiB
@@ -144,9 +153,9 @@ close, which happens only when the VM dies.
 
 | invocation | result |
 |---|---|
-| `& $exe machine start --name X 2>&1 \| Out-String` | blocked after 90 s through v1.34.0; on v1.38.2 it returned in 3.3 s |
-| `cmd /c "smolvm.exe machine start ... > out.txt 2>&1"` | blocks, still on v1.38.2 at 90 s, though the file already shows `Machine 'X' running (PID ...)` |
-| `Start-Process -RedirectStandardOutput out.txt -PassThru`, poll `HasExited` | returns in 1.3 s on v1.38.2 |
+| `& $exe machine start --name X 2>&1 \| Out-String` | blocked after 90 s through v1.34.0; returned in 3.3 s on v1.38.2, in 5.1 and 4.3 s on v1.38.3 |
+| `cmd /c "smolvm.exe machine start ... > out.txt 2>&1"` | blocks, still on v1.38.3 at 90 s, though the file already shows `Machine 'X' running (PID ...)` |
+| `Start-Process -RedirectStandardOutput out.txt -PassThru`, poll `HasExited` | returns in 1.3 s on v1.38.2, in 1.6 and 1.3 s on v1.38.3 |
 
 The command itself is fast and correct. The shell is what hangs, and since a file redirect still
 does, keep to `Start-Process` for anything that starts a VM. The trap cost about an hour on the
@@ -190,15 +199,16 @@ Get-Content "$env:LOCALAPPDATA\smolvm\vms\<hash>\agent-console.log" -Tail 40
 - **Device ceiling on WHP.** Through v1.22.2 four `-v` mounts booted and five failed with `no
   more IRQs are available`, and published ports added one network device however many there were,
   so four mounts plus two ports failed while two plus two booted. v1.23.0's libkrun gives x86_64
-  guests IRQs 5 to 23 (#1521). On v1.38.2 five, eight and ten mounts each boot with `--net`, in both
-  runs, as did eight mounts with two published ports in the first; in the second that run stopped
-  at the image pull on Docker Hub's anonymous rate limit, `TOOMANYREQUESTS`, before any device was
-  set up. v1.34.0 booted up to eight. The new ceiling was not
+  guests IRQs 5 to 23 (#1521). On v1.38.3 five, eight and ten mounts, and eight mounts with two
+  published ports, each booted with `--net` in both runs. On v1.38.2 the same, except that in its
+  second run the ports case stopped at the image pull on Docker Hub's anonymous rate limit,
+  `TOOMANYREQUESTS`, before any device was set up. v1.34.0 booted up to eight. The new ceiling was not
   searched for.
 - **Without `--net`, create the machine rather than `run` it.** `machine run` without `--net`
-  pulls in the guest and stops with `Hint: networking is disabled`, on v1.38.2 too, even with the
-  image already cached. A machine made with `machine create` and no `--net` started in 2.9 s
-  there and ran `exec`, once a `--net` run had pulled the image, and
+  pulls in the guest and stops with `Hint: networking is disabled`, on v1.38.3 too, after 23 to
+  25 s, even with the image already cached (#2469; #2524, open, would fetch it on the host). A
+  machine made with `machine create` and no `--net` started in 4.1 and 3.1 s on v1.38.3 (2.9 s on
+  v1.38.2) and ran `exec`, once a `--net` run had pulled the image, and
   `%LOCALAPPDATA%\smolvm-image-archives` appeared at that start.
 - **Path length was not a problem** in the paths this run exercised: a volume mount from a
   237-character directory worked and nothing broke approaching 260 characters.
