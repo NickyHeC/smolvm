@@ -17,10 +17,10 @@ each and carries the status per platform. [GPU acceleration](../gpu.md) is the r
 guest reads each one back, then `vkmark` renders frames offscreen. The device name is checked too,
 because a guest can also run all of that on `llvmpipe`, a software device.
 
-macOS needs nothing installed, because the release bundles virglrenderer and MoltenVK. Linux needs
-virglrenderer and a Vulkan driver from the system packages, and an NVIDIA host needs virglrenderer
-1.2.0 or newer. **No NVIDIA or other Linux GPU host has run this packet's Vulkan path**; `SKILL.md`
-says what has.
+macOS needs nothing installed, because the release bundles virglrenderer and MoltenVK. From v1.37.0
+the Linux release bundles virglrenderer too, and the host needs its Vulkan driver and, when it has
+render nodes, one your user can open. **No NVIDIA or other Linux GPU host has passed this packet's
+Vulkan path**; `SKILL.md` says what has.
 
 What a Mac gives a guest is Vulkan. On the M4 on v1.33.0, WebGL through Chromium was unavailable
 and OpenGL in the guest was software.

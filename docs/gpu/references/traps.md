@@ -79,7 +79,11 @@ llvmpipe in that run, which reads as `graphics=FAIL`.
 | Debian 13 | none | 1.1.0-2 |
 | Ubuntu 22.04, on the A10 host, 2026-11-09 | none | 0.9.1-1~exp1ubuntu2 |
 
-An NVIDIA host needs 1.2.0 or newer, so on all four that host needs a build from source.
+An NVIDIA host needs 1.2.0 or newer, so on all four that host needs a build from source. This
+matters only to a smolvm that does not carry its own renderer: the Linux release has bundled
+virglrenderer 1.3.0 (`lib/libvirglrenderer.so.1.11.0`) and `virgl_render_server` from v1.37.0, and
+loads that copy before the host's (`src/agent/krun.rs:550-555` at v1.38.3). The `--gpu` error
+message for a build without it still names `virglrenderer0` (`src/agent/krun.rs:581` at v1.38.3).
 
 ### An NVIDIA host needs virglrenderer 1.2.0 or newer
 
@@ -100,10 +104,26 @@ source build's version, says so in a note, and reports `result=ready`.
 
 On v1.14.2 a Lambda A10 with CUDA working had no `libEGL.so.1`, and `--gpu` died with `SIGABRT (a
 crash in the VMM or a library it loaded)` until `libegl1` was installed. A missing
-`libvirglrenderer.so.1` gives a clean message instead. The preflight checks for both. Not re-run on
-v1.33.0. On v1.34.0 a Lambda A10 also had no NVIDIA Vulkan driver: `vulkaninfo` named the A10 only
+`libvirglrenderer.so.1` gives a clean message instead. The preflight checks `libEGL.so.1`, and the
+host's renderer only for a smolvm that bundles none. Not re-run on v1.33.0. On v1.34.0 a Lambda A10 also had no NVIDIA Vulkan driver: `vulkaninfo` named the A10 only
 after `libnvidia-gl-580-server` was installed, the package matching the host's `-server` compute
 packages and driver 580.105.08.
+
+### A render node your user cannot open stops `--gpu` before boot
+
+From v1.35.2 a `--gpu` start on Linux first opens every render node in `/dev/dri` read-write in a
+separate process, and when render nodes exist and none opens, the machine is not started
+(`src/agent/host_gpu.rs:136-141` and `:214-221` at v1.38.3). On a Lambda A10 on v1.38.3, 2026-12-04:
+
+```
+cannot open /dev/dri/renderD128: Permission denied
+```
+
+The box is itself a KVM guest: `renderD128` is the cloud's virtio-gpu and `renderD129` the A10,
+both `root:render 0660`, and the user is not in `render`. A host with no render node at all is let
+through and the renderer runs on its software driver. With `SMOLVM_DISPLAY` set, a fresh boot starts
+on the software display instead, with one warning naming the node (`:163-165`). The preflight
+reports `render_node_access`.
 
 ### `vulkaninfo` prints an error that means nothing
 

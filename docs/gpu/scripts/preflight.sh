@@ -93,23 +93,30 @@ nvidia_gpu() { command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi --query-gpu=n
 check_vulkan_linux() {
     if ! cache="$(loader_cache)"; then
         emit host_virglrenderer unknown
-        note "could not read the loader cache with ldconfig -p, so whether libvirglrenderer.so.1 loads was not checked"
+        note "could not read the loader cache with ldconfig -p, so the host libraries were not checked"
         return
     fi
-    # The Linux release bundles no renderer, and --gpu refuses to start without one.
-    lib="$(awk '/libvirglrenderer\.so\.1 / {print $NF; exit}' <<<"$cache")"
-    if [ -z "$lib" ]; then
-        emit host_virglrenderer no
-        blocked=1
-        note "libvirglrenderer.so.1 is not in this host's loader cache; docs/gpu.md lists the packages per distro"
+    # From v1.37.0 the Linux release carries virglrenderer and its render server
+    # in lib/ beside smolvm and loads that copy; a build without it uses the host's.
+    real="$(readlink -f "$SMOLVM" 2>/dev/null || printf '%s' "$SMOLVM")"
+    if [ -e "$(dirname "$real")/lib/libvirglrenderer.so.1" ]; then
+        emit host_renderer bundled
     else
-        emit host_virglrenderer yes
-        # Only when a package owns the library the loader finds: a build from source
-        # is what docs/gpu.md asks of an NVIDIA host, and it leaves the package installed.
-        if command -v dpkg-query >/dev/null 2>&1 && dpkg-query -S "$(readlink -f "$lib")" >/dev/null 2>&1; then
-            pkg_version="$(dpkg-query -W -f='${Version}' libvirglrenderer1 2>/dev/null)"
+        emit host_renderer none_bundled
+        lib="$(awk '/libvirglrenderer\.so\.1 / {print $NF; exit}' <<<"$cache")"
+        if [ -z "$lib" ]; then
+            emit host_virglrenderer no
+            blocked=1
+            note "this smolvm carries no renderer and libvirglrenderer.so.1 is not in this host's loader cache; the release from v1.37.0 carries one"
+        else
+            emit host_virglrenderer yes
+            # Only when a package owns the library the loader finds: a build from source
+            # is what docs/gpu.md asks of an NVIDIA host, and it leaves the package installed.
+            if command -v dpkg-query >/dev/null 2>&1 && dpkg-query -S "$(readlink -f "$lib")" >/dev/null 2>&1; then
+                pkg_version="$(dpkg-query -W -f='${Version}' libvirglrenderer1 2>/dev/null)"
+            fi
+            emit host_virglrenderer_version "${pkg_version:-unknown}"
         fi
-        emit host_virglrenderer_version "${pkg_version:-unknown}"
     fi
     if ! grep -q 'libEGL\.so\.1 ' <<<"$cache"; then
         emit host_libegl no
@@ -120,21 +127,27 @@ check_vulkan_linux() {
     gpu="$(nvidia_gpu)"
     if [ -n "$gpu" ]; then
         emit gpu "$gpu"
-        if [ -n "$pkg_version" ] && [ "$(printf '%s\n1.2.0\n' "$pkg_version" | sort -V | head -1)" != "1.2.0" ]; then
-            blocked=1
-            note "an NVIDIA host needs virglrenderer 1.2.0 or newer and this host's package is $pkg_version, which gives the guest no working Vulkan device; docs/gpu.md says what to do"
-        elif [ -z "$pkg_version" ]; then
-            note "an NVIDIA host needs virglrenderer 1.2.0 or newer, and no package reports this host's version"
-        fi
+        blocked=1
+        note "on an NVIDIA host Vulkan work fails: on v1.38.3 the guest names the GPU, and every map of GPU memory the host can see fails, which the guest's Mesa reports as VK_ERROR_OUT_OF_HOST_MEMORY or VK_ERROR_MEMORY_MAP_FAILED (an A10, 2026-12-04); --cuda is the path that runs there"
     fi
 
-    if compgen -G '/dev/dri/renderD*' >/dev/null; then
+    # smolvm refuses a --gpu start before boot when render nodes exist and none of
+    # them opens read-write for this user (from v1.35.2).
+    nodes="$(compgen -G '/dev/dri/renderD*')"
+    if [ -n "$nodes" ]; then
         emit render_node yes
+        access=denied
+        for n in $nodes; do [ -r "$n" ] && [ -w "$n" ] && { access=ok; break; }; done
+        emit render_node_access "$access"
+        if [ "$access" = denied ]; then
+            blocked=1
+            note "your user cannot open any of $(printf '%s' "$nodes" | paste -sd, -), so --gpu is refused before boot with cannot open ...: Permission denied. Join the group that owns them (ls -l /dev/dri; usually render), then log in again"
+        fi
     else
         emit render_node no
         if [ -z "$gpu" ]; then
             blocked=1
-            note "no /dev/dri render node and no NVIDIA GPU; on such a host on v1.33.0 the machine boots and the guest's vkCreateInstance fails with ERROR_OUT_OF_HOST_MEMORY"
+            note "no /dev/dri render node and no NVIDIA GPU: the renderer runs on the host's software Vulkan driver, so the guest's device is Venus on llvmpipe, not a GPU"
         fi
     fi
 

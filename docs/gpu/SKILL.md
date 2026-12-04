@@ -61,9 +61,11 @@ Then step 2 of your path.
 
 ### The Vulkan path
 
-macOS needs nothing installed: the release bundles virglrenderer and MoltenVK. Linux needs
-virglrenderer and a Vulkan driver from the system packages, in [the table in GPU
-acceleration](../gpu.md#host-requirements), and the release bundles neither.
+macOS needs nothing installed: the release bundles virglrenderer and MoltenVK. From v1.37.0 the
+Linux release bundles virglrenderer and its render server too, and the host needs only its GPU
+driver: a Vulkan driver, with the libEGL, libgbm and libdrm that come with it, in [the table in GPU
+acceleration](../gpu.md#host-requirements). When the host has render nodes in `/dev/dri` and your
+user can open none of them, `--gpu` is refused before the machine boots.
 
 **2. Run the probe.**
 
@@ -183,12 +185,14 @@ Full detail in `references/traps.md`.
 - **`ERROR_OUT_OF_HOST_MEMORY` is not about memory.** It is what the guest got on a Linux host with
   no GPU, on Alpine and on Debian 12, and what the first `vkQueueWaitIdle` returned on an NVIDIA A10
   with virglrenderer 1.2.0, after the device had been named.
-- **`virglrenderer0` is not a package** on Ubuntu 24.04, Debian 12 or Debian 13. `libvirglrenderer1`
-  is, at 1.0.0, 0.10.4 and 1.1.0.
-- **An NVIDIA host needs virglrenderer 1.2.0 or newer**, and none of those three ships it, nor does
-  Ubuntu 22.04 (0.9.1). On an A10 with 0.9.1 the preflight blocked; past it `alpine` found no device
-  and `debian:trixie-slim` crashed the VMM with `SIGSEGV`. With 1.2.0 built from source the device
-  appears and compute still fails ([traps](references/traps.md)).
+- **A render node your user cannot open stops `--gpu` before boot**, from v1.35.2: `cannot open
+  /dev/dri/renderD128: Permission denied`. On a cloud GPU box `renderD128` can be the hypervisor's
+  display and the GPU `renderD129`; join the group that owns them, usually `render`.
+- **The host's virglrenderer matters only to a smolvm without the bundled one** (a source build, the
+  Nix flake): the release has carried virglrenderer 1.3.0 on Linux from v1.37.0. For such a build,
+  `virglrenderer0` is not a package on Ubuntu 24.04, Debian 12 or Debian 13 (`libvirglrenderer1` is,
+  at 1.0.0, 0.10.4 and 1.1.0), and an NVIDIA host needs 1.2.0 or newer, which none of them ships, nor
+  Ubuntu 22.04 (0.9.1) ([traps](references/traps.md)).
 
 **CUDA**
 
