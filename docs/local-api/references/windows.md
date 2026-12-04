@@ -1,12 +1,27 @@
 # The local API on Windows
 
-**Re-run on 2026-12-02 against smolvm v1.38.2** on Windows 11 Home build 10.0.26300 UBR 9974 x86_64 (Intel Core Ultra 9 185H,
-31.6 GB), in an elevated session, twice; the sections "On v1.38.2", "On v1.34.0" and "On v1.22.2"
-have what changed.
+**Re-run on 2026-12-04 against smolvm v1.38.3** on Windows 11 Home build 10.0.26300 UBR 9974
+x86_64 (Intel Core Ultra 9 185H, 31.6 GB), in an elevated session, twice, and on 2026-12-02
+against v1.38.2 the same way; the sections "On v1.38.3", "On v1.38.2", "On v1.34.0" and "On
+v1.22.2" have what changed.
 The rest of this page is the **2026-09-11 run against v1.14.6** on UBR 9445.
 
 The whole lifecycle works, over **loopback TCP only**. Two v1.22.2 results differ from the v1.14.6
 record below, both of them about a request stopped before it reaches a machine.
+
+## On v1.38.3
+
+Everything in "On v1.38.2" held, in both runs:
+
+- The lifecycle passed, `pause` and `resume` on a machine started without `branchable` included.
+- **The 409 after a `resume` is still there**: `stop` straight after `resume` answered 409 with
+  the same body 4 of 4 times, and where an `exec` followed, `stop` then answered 200; the text is
+  still `src/db/launch_admission/review.rs:150` at v1.38.3. Run an `exec` before `stop`.
+- A `unix://` listen and a listen address that is not loopback were both refused as below.
+- `serve openapi` wrote 298921 bytes, `info.version` still `0.5.2`, with the same `pause`,
+  `resume` and `checkpoint` routes.
+- A `serve` started with `Start-Process` from a PowerShell process that then exited was still
+  answering `/health` 11 s later.
 
 ## On v1.38.2
 
@@ -134,6 +149,6 @@ loss is real on Linux, and the Windows result is one run. Upload after a success
 
 ## Everything else about Windows
 
-State stays in the profile unless `SMOLVM_DATA_DIR` moves it, as on v1.38.2, and reached 30 GB
+State stays in the profile unless `SMOLVM_DATA_DIR` moves it, from v1.38.2, and reached 30 GB
 in one session, `machine list` is not read-only, and PowerShell renders the exe's stderr as error
 records on a fully successful run. Those are in the `install` and `teardown` packets.

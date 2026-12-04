@@ -177,8 +177,8 @@ messages, and `branch-and-checkpoint` covers pause alongside checkpoints.
   required an empty machine list, on `image-seed-*` helpers an interrupted run had left listed. On
   v1.23.0 the current script passed over the Unix socket, run once, and on v1.38.2 over both.
 - **Linux x86_64**: verified on v1.34.0, twice, on an NVIDIA A10 cloud host, over both transports.
-- **Windows x86_64**: `references/windows.md`, **re-run on 2026-12-02 against v1.38.2** on
-  Windows 11 Home build 10.0.26300 UBR 9974, where the whole lifecycle passed over loopback TCP. A `unix://` listen is refused there.
+- **Windows x86_64**: `references/windows.md`, **re-run on 2026-12-04 against v1.38.3** on
+  Windows 11 Home build 10.0.26300 UBR 9974, as on v1.38.2 on 2026-12-02, where the whole lifecycle passed over loopback TCP. A `unix://` listen is refused there.
   Error bodies arrive as on Unix; in PowerShell 5.1 read `$_.ErrorDetails.Message`, or use
   `curl.exe`. Routes live under `/api/v1/`; a bodiless POST to `start` is accepted from v1.21.0.
   After a `resume` there, `stop` and `DELETE` answer 409 until an `exec` has run.
