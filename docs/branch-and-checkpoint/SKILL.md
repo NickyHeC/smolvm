@@ -5,7 +5,7 @@ description: Saves a running smolvm machine as checkpoints on a schedule, keeps 
 
 # Checkpoints, restores, pauses and branches
 
-Verified on **smolvm v1.38.3** on macOS arm64, 2026-12-04, on **v1.39.0** on Linux aarch64, 2026-12-04, and on **v1.34.0** on Linux x86_64, 2026-11-09. Done means a restore
+Verified on **smolvm v1.39.0** on macOS arm64 and on Linux aarch64, 2026-12-04, and on **v1.34.0** on Linux x86_64, 2026-11-09. Done means a restore
 brings back both the disk and the memory you left, the schedule keeps exactly the checkpoints you
 asked for and no fewer, and every child of a branch starts from a state you still hold as a
 checkpoint after the children are gone.
@@ -223,7 +223,7 @@ Full detail in `references/traps.md`. The ones that cost the most:
 
 ## Platform arms
 
-`references/platforms.md` has each arm. In short: **macOS arm64** ran every step here on v1.38.3 and v1.29.0,
+`references/platforms.md` has each arm. In short: **macOS arm64** ran every step here on v1.39.0, v1.38.3 and v1.29.0,
 and **Linux aarch64** on v1.39.0, v1.18.2 and once on v1.22.2, with the one difference that Linux needs no
 `--branchable`. On v1.16.1 Linux aarch64 refused `--store` and froze a branch source; from v1.18.2
 it does neither. **Linux x86_64**
@@ -292,6 +292,20 @@ counter read `ram before=40 after=41` across a 10 s pause, then 44 three seconds
 
 On v1.38.3, 2026-12-04, twice: `paused` listed, and the counter read `ram before=41 after=42` across
 the pause, then 45 three seconds later.
+
+## Re-verified on v1.39.0, macOS arm64
+
+Run 2026-12-04 PT against v1.39.0 from the published release, checksum checked, under a fresh
+isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`;
+macOS only. Every step: `result=schedule_ok` with 4
+of 4 captures, three generations listed, restores of `~2` and the newest holding the source's RAM
+token, a pause and resume with the counter at 32 then 36 in the first pass and 33 then 37 in the
+second, and both children of a batch branch holding one token. Eval prompts 1 to 3, twice: `--at
+'~2'` back at `GEN1` and the newest at `GEN3`, both with the source's RAM token; the overlapping
+capture gave `result=skipped` with exit code 3 in the second run, while in the first the earlier
+capture had already finished in the 1 s gap and the second captured (v1.38.3's two runs split the
+same way); both children and the branch-point restore held the setup and one token; and the
+restored machine listed `paused`, its counter `ram before=40 after=41` across a 10 s pause, then 44.
 
 ## Re-verified on v1.39.0, Linux aarch64
 
