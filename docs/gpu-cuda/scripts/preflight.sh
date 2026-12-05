@@ -71,7 +71,7 @@ case "$kernel" in
     *)
         emit accel unknown
         emit accel_access unknown
-        note "this script covers macOS and Linux. CUDA was verified on Windows by hand on v1.38.2, at --mem 6144; see references/windows.md."
+        note "this script covers macOS and Linux. CUDA was verified on Windows by hand on v1.38.3, at --mem 6144; see references/windows.md."
         blocked=1
         ;;
 esac

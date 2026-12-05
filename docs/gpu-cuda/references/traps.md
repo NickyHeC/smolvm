@@ -66,7 +66,8 @@ reason to prefer a small image.
 ## Memory: give the machine real headroom
 
 The Linux GPU runs used `--mem 8192`, and the Windows probe line in `references/windows.md` uses
-`--mem 6144`; on Windows on v1.38.2 the probe at 8192 hung in 2 of 3 runs. On a small host, see
+`--mem 6144`; on Windows on v1.38.2 the probe at 8192 hung in 2 of 3 runs, and on v1.38.3 it
+passed 2 of 2. On a small host, see
 the ready-timeout trap in the `install` packet: the readiness limit (from v1.29.0, 30 s without
 boot progress or 180 s in all) is a hard-coded constant and no flag raises it for `machine run` or
 `machine start`.
@@ -83,5 +84,5 @@ the same host: `nvidia-smi` still reported the device, and a whole-filesystem sw
 `--cuda` is compute over vsock. `--gpu` is Vulkan graphics over virtio-gpu; on the hosts tested
 through v1.16.1 the host renderer reported the Venus capset at version 0, and on v1.18.2 and v1.38.2
 on macOS arm64 a guest reached `Virtio-GPU Venus (Apple M4)`. `docs/gpu.md` in the repository covers it. They share nothing
-but the word GPU. On Windows, from v1.14.6 to v1.38.2, `--gpu` boots and the guest has no GPU
+but the word GPU. On Windows, from v1.14.6 to v1.38.3, `--gpu` boots and the guest has no GPU
 device; nothing reports that the flag was dropped.
