@@ -17,7 +17,7 @@ esac
 
 # Both paths last ran on this release on every platform here. On Linux, Vulkan
 # has run only on hosts where the guest got no working device.
-VERIFIED_VERSION="1.34.0"
+VERIFIED_VERSION="1.39.0"
 
 emit() { printf '%s=%s\n' "$1" "$2"; }
 note() { printf 'note=%s\n' "$1"; }

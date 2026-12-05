@@ -10,15 +10,24 @@ CUDA program to run? Take the CUDA path.** `--gpu` does not provide CUDA, and `-
 provide Vulkan. Done means a program in the guest named a real device and handed back what the
 device computed or copied. `README.md` says why each path checks what it checks.
 
-| Path | Platform | Status on v1.33.0, 2026-11-06 | Last GPU run |
+| Path | Platform | Status on v1.39.0, 2026-12-04 | Last GPU run |
 |---|---|---|---|
-| Vulkan | macOS arm64, Apple M4 | **VERIFIED** for device, compute shader and offscreen render; WebGL through Chromium does not work there | v1.33.0 |
-| Vulkan | Linux | **PARTIAL**: no GPU has rendered. On an NVIDIA A10 with virglrenderer 1.2.0 built from source the guest names `Virtio-GPU Venus (NVIDIA A10)`, and its first compute submission fails with `VK_ERROR_OUT_OF_HOST_MEMORY`; with Ubuntu 22.04's 0.9.1 the preflight blocks and the guest gets no device. On an aarch64 host with no GPU the guest's `vkCreateInstance` fails | none |
+| Vulkan | macOS arm64, Apple M4 | **VERIFIED** for device, compute shader and offscreen render, twice on v1.39.0; WebGL through Chromium does not work there (v1.33.0) | v1.39.0, 2026-12-04 |
+| Vulkan | Linux with an NVIDIA GPU | **BLOCKED** on v1.38.3: on an A10 the guest names `Virtio-GPU Venus (NVIDIA A10)`, and every map of GPU memory the host can see fails with `VK_ERROR_OUT_OF_HOST_MEMORY`, so no Vulkan work runs. Not re-run on v1.39.0 | v1.38.3, A10, 2026-12-04 |
+| Vulkan | Linux with an Intel or AMD GPU | **not run** | none |
+| Vulkan | Linux, no GPU | **not a GPU**: the preflight says `result=blocked`; past it, on aarch64 on v1.39.0, the guest computes and renders on `Virtio-GPU Venus (llvmpipe ...)`, a software device, and the probe says `result=software_not_gpu` | none |
 | Vulkan | Windows | **N/A**: `--gpu` has no effect | none |
 | CUDA | macOS | **N/A**: no CUDA driver. The preflight's refusal and the emulation device were run | none |
 | CUDA | Linux with an NVIDIA GPU | **VERIFIED** on an A10 on v1.34.0, twice | v1.34.0, A10, 2026-11-09 |
 | CUDA | Windows with an NVIDIA GPU | **not run** | v1.22.2, RTX 4050, 2026-10-03 |
 | CUDA | Linux aarch64, no NVIDIA GPU | **PARTIAL**: the preflight's refusal, and the emulation device by hand at 1024 MiB; the probe's 8192 MiB did not boot, nor did a plain `machine run` at that size | none |
+
+**Re-run on v1.39.0, 2026-12-04**, from the checksummed release under fresh `HOME`s, with this
+version's scripts: on the M4, twice, the preflight said `host_renderer=bundled` and `result=ready`,
+and the probe `result=vulkan_ok` on `alpine` (Mesa 26.3.1, `vkmark` 4215 and 4661) and on
+`debian:trixie-slim` (Mesa 25.2.8, 1999 and 2002), the CUDA preflight `result=blocked` and the CUDA
+probe `result=cpu_emulation_not_gpu`; `cleanup.sh` named the running `--gpu` machine's VM process.
+Lima ran once: eval 2 below.
 
 **Re-run on v1.34.0, 2026-11-09**, from the checksummed release under fresh `HOME`s: on the M4, twice,
 `result=vulkan_ok` on `alpine` (Mesa 26.1.6, `vkmark` 2733 and 2154) and on `debian:trixie-slim`
@@ -183,7 +192,7 @@ Full detail in `references/traps.md`.
 - **OpenGL in a guest on a Mac is software**: `eglinfo` names `llvmpipe`. The bundled renderer is
   Venus only, so use Vulkan directly.
 - **`ERROR_OUT_OF_HOST_MEMORY` is not about memory.** It is what the guest got on a Linux host with
-  no GPU, on Alpine and on Debian 12, and what the first `vkQueueWaitIdle` returned on an NVIDIA A10
+  no GPU on v1.33.0, on Alpine and on Debian 12, and what the first `vkQueueWaitIdle` returned on an NVIDIA A10
   with virglrenderer 1.2.0, after the device had been named.
 - **A render node your user cannot open stops `--gpu` before boot**, from v1.35.2: `cannot open
   /dev/dri/renderD128: Permission denied`. On a cloud GPU box `renderD128` can be the hypervisor's
@@ -228,23 +237,24 @@ Full detail in `references/traps.md`.
 `preflight.sh vulkan` said `result=ready`, and the probe's output is the block under the Vulkan
 path's step 2, from this run.
 
-**2. "Can this Linux box run Vulkan in a machine?" (v1.33.0, Lima `linux-kvm`, Ubuntu 24.04 aarch64,
+**2. "Can this Linux box run Vulkan in a machine?" (v1.39.0, Lima `linux-kvm`, Ubuntu 24.04 aarch64,
 no GPU)**
 
 ```
 platform=linux-aarch64
+accel=kvm
 accel_access=ok
-host_virglrenderer=yes
-host_virglrenderer_version=1.0.0-1ubuntu2
+host_renderer=bundled
 render_node=no
-note=no /dev/dri render node and no NVIDIA GPU; on such a host on v1.33.0 the machine boots and the guest's vkCreateInstance fails with ERROR_OUT_OF_HOST_MEMORY
+note=no /dev/dri render node and no NVIDIA GPU: the renderer runs on the host's software Vulkan driver, so the guest's device is Venus on llvmpipe, not a GPU
 host_vulkan_device=unknown
 note=no vulkaninfo on this host, so its Vulkan driver was not checked
 result=blocked
 ```
 
-Past the preflight, the probe reported `device_kind=none`, `compute=FAIL` and `result=FAILED`, and
-the guest's error was `vkCreateInstance failed with ERROR_OUT_OF_HOST_MEMORY`.
+Past the preflight, the probe named `Virtio-GPU Venus (llvmpipe (LLVM 20.1.2, 128 bits))` and reported
+`device_kind=software`, `compute=ok` and `result=software_not_gpu`. On v1.33.0 the same host's
+guest failed at `vkCreateInstance` with `ERROR_OUT_OF_HOST_MEMORY`.
 
 **3. "Can this machine run CUDA?" (v1.33.0, the M4)**
 
@@ -258,13 +268,14 @@ result=blocked
 
 ## What was not run
 
-**On v1.33.0, no NVIDIA GPU ran either path, and no Linux host with any GPU ran Vulkan.** Linux
-x86_64 was not run at all this time. `docs/gpu.md` reports a Venus device on Linux with an Intel GPU;
+**On v1.39.0 no NVIDIA GPU ran either path, and no Linux host with an Intel or AMD GPU has run
+Vulkan.** Linux x86_64 was not run on v1.39.0. `docs/gpu.md` reports a Venus device on Linux with an Intel GPU;
 this packet has not repeated that.
 
 - **WebGL on any Linux host.**
-- **Vulkan work on NVIDIA.** With virglrenderer 1.2.0 on the A10 on v1.34.0 the device is named and
-  the first compute submission fails with `VK_ERROR_OUT_OF_HOST_MEMORY`; why is not traced.
+- **Vulkan work on NVIDIA**, blocked on v1.38.3: on an A10 the device is named and every map of GPU
+  memory the host can see fails with `VK_ERROR_OUT_OF_HOST_MEMORY`. With virglrenderer 1.2.0 on
+  v1.34.0 the first compute submission failed the same way. Why is not traced.
 - **Vulkan on an Intel Mac**, and any Apple chip but the M4.
 - **`--gpu-vram`, a Smolfile's `gpu = true`, and a persistent `--gpu` machine.** The probe uses an
   ephemeral `machine run --gpu`; the flags are in `docs/gpu.md`.

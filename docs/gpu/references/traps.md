@@ -17,6 +17,11 @@ vkCreateInstance failed with ERROR_OUT_OF_HOST_MEMORY
 The error is not about memory. On v1.14.2 on macOS it read the same at `--mem 8192` and at
 `--gpu-vram 8192`. Assert the device, never the node.
 
+On v1.39.0, 2026-12-04, the same Lima host with the release's bundled virglrenderer gave the
+guest `Virtio-GPU Venus (llvmpipe (LLVM 20.1.2, 128 bits))`, `deviceType = PHYSICAL_DEVICE_TYPE_CPU`,
+and a compute shader and `vkmark` that ran: a working device that is not a GPU, which the probe
+reports as `result=software_not_gpu`.
+
 ### A `cap set` line with `max-version 0` is not the failure
 
 On the M4 on v1.33.0, with Venus working, `dmesg` says `cap set 0: id 4, max-version 0, max-size
@@ -82,8 +87,8 @@ llvmpipe in that run, which reads as `graphics=FAIL`.
 An NVIDIA host needs 1.2.0 or newer, so on all four that host needs a build from source. This
 matters only to a smolvm that does not carry its own renderer: the Linux release has bundled
 virglrenderer 1.3.0 (`lib/libvirglrenderer.so.1.11.0`) and `virgl_render_server` from v1.37.0, and
-loads that copy before the host's (`src/agent/krun.rs:550-555` at v1.38.3). The `--gpu` error
-message for a build without it still names `virglrenderer0` (`src/agent/krun.rs:581` at v1.38.3).
+loads that copy before the host's (`src/agent/krun.rs:550-555` at v1.39.0). The `--gpu` error
+message for a build without it still names `virglrenderer0` (`src/agent/krun.rs:581` at v1.39.0).
 
 ### An NVIDIA host needs virglrenderer 1.2.0 or newer
 
@@ -113,7 +118,7 @@ packages and driver 580.105.08.
 
 From v1.35.2 a `--gpu` start on Linux first opens every render node in `/dev/dri` read-write in a
 separate process, and when render nodes exist and none opens, the machine is not started
-(`src/agent/host_gpu.rs:136-141` and `:214-221` at v1.38.3). On a Lambda A10 on v1.38.3, 2026-12-04:
+(`src/agent/host_gpu.rs:136-141` and `:214-221` at v1.39.0). On a Lambda A10 on v1.38.3, 2026-12-04:
 
 ```
 cannot open /dev/dri/renderD128: Permission denied

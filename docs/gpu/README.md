@@ -45,8 +45,8 @@ NVIDIA driver library (`libcuda.so.1` on Linux), the host side answers with a CP
 `cuDeviceGetName` returns `smolvm CPU emulation device`, memory is reported as 1024 MiB, and the
 first 16 bytes of a 1 MiB round trip come back as sent. The device **name** is what tells them
 apart, and `scripts/run-cuda-probe.sh` reports `device_kind=cpu_emulation` and
-`result=cpu_emulation_not_gpu` rather than a pass. Seen on macOS arm64 on v1.16.1, v1.18.2, v1.22.2
-and v1.33.0 and on Linux aarch64 on v1.18.2 and v1.33.0.
+`result=cpu_emulation_not_gpu` rather than a pass. Seen on macOS arm64 on v1.16.1, v1.18.2, v1.22.2,
+v1.33.0 and v1.39.0, and on Linux aarch64 on v1.18.2 and v1.33.0.
 
 **To answer "can this machine run CUDA", run `scripts/preflight.sh cuda` and nothing else.** It
 reports `gpu_present`, the driver version and whether your user can open `/dev/kvm`, and it starts
