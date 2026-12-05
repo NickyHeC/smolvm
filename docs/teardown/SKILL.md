@@ -5,7 +5,7 @@ description: "Stops every smolvm machine a session started, removes smolvm's sta
 
 # Leaving nothing running and nothing behind
 
-Verified on **smolvm v1.38.3** on macOS arm64, 2026-12-04, partly on Linux aarch64 on v1.39.0,
+Verified on **smolvm v1.39.0** on macOS arm64, 2026-12-04, partly on Linux aarch64 on v1.39.0,
 2026-12-04 (`verify-clean.sh` said `result=dirty` in one pass of two there, below), and on **v1.34.0** on Linux x86_64, 2026-11-09. This packet exists on its own because **the obvious cleanup steps fail here**: the
 obvious assertion gives a false failure, the obvious reaper matches the wrong process or nothing
 at all, and killing a wrapper around a run does not stop its machine. Anything that starts machines
@@ -184,7 +184,7 @@ that a hard kill left; `smolvm serve` and the SDKs still leave it on an interrup
 
 ## Platform arms
 
-- **macOS arm64**: the scripts were run here on v1.38.3 and v1.38.2. **Linux aarch64**: on v1.18.2, once on
+- **macOS arm64**: the scripts were run here on v1.39.0, v1.38.3 and v1.38.2. **Linux aarch64**: on v1.18.2, once on
   v1.22.2, and partly on v1.38.2 and v1.39.0, where `verify-clean.sh` said `result=dirty` for the run's own
   ephemeral record (on v1.39.0 in one pass of two) and the `--force` delete that cleared it came from a separate repeat run.
 - **Linux x86_64**: the scripts ran on v1.34.0, twice, on an NVIDIA A10 cloud host.
@@ -247,6 +247,19 @@ second `machine ls` moved that file's time again. Even a listing counts, so run 
 real install after `--since`.
 
 On v1.38.3, 2026-12-04, twice: `ok` for all three and `result=clean`.
+
+## Re-verified on v1.39.0, macOS arm64
+
+Run 2026-12-04 PT against v1.39.0 from the published release, checksum checked, under a fresh
+isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`;
+macOS only. An orphaned CLI and its VM, left by
+killing a wrapper, were found by `cleanup.sh` and killed by `--reap`, and `verify-clean.sh` said
+`result=clean`. `--protected` gave `ok` for the real installation's three directories in both
+passes, nothing having run against the real install after `--since`. After `--uninstall`, `find`
+listed `Library/Caches/smolvm-image-archives` (21 MB) and the packets' own
+`.local/state/smolvm-skills`. Eval prompts 1 to 3, twice: the same seven lines; `running (eph)`
+listed, the same two `vm_process=` lines and both killed by `--reap`, then `result=clean`; and `ok`
+for all three protected directories and `result=clean`.
 
 ## Re-verified on v1.39.0, Linux aarch64
 
