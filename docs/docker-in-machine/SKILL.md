@@ -10,8 +10,9 @@ Docker's data sits on the ext4 storage disk rather than the rootfs overlay.
 
 **On Windows no container runs in a machine.** Up to and including v1.22.2 the guest kernel had
 neither bridge networking nor POSIX message queues, so `dockerd` could not create its default
-network. On v1.38.2 the bridge is there and `dockerd` starts, and every container still fails
-mounting `/dev/mqueue`. `references/windows.md` has the evidence and the direct kernel probe.
+network. On v1.38.2 and v1.38.3 the bridge is there and `dockerd` starts, and every container
+still fails mounting `/dev/mqueue`; libkrunfw #63 adds the missing option after v1.38.3.
+`references/windows.md` has the evidence and the direct kernel probe.
 
 ## Docker's data has to be on the machine's disk on every start
 
@@ -170,10 +171,10 @@ verified**: neither host used here has a `docker` client.
   as shipped passed every check, before and after a stop and start.
 - **Linux x86_64**: verified on v1.34.0, twice, on an NVIDIA A10 cloud host, with the Smolfile as
   shipped.
-- **Windows x86_64**: **does not run on v1.38.2**. On 2026-12-02 (Windows 11 Home build
-  10.0.26300 UBR 9974) the packet's Smolfile brought `dockerd` up with its bridge network, and
-  `docker run` failed on `error mounting "mqueue"`; the kernel probe gave `bridge=0` and `No such
-  device` for `mqueue`. On v1.22.2 both were missing. `references/windows.md` has both runs.
+- **Windows x86_64**: **does not run on v1.38.3**, re-run twice on 2026-12-04 with the same
+  results as on v1.38.2. On 2026-12-02 (Windows 11 Home build 10.0.26300 UBR 9974) the packet's
+  Smolfile brought `dockerd` up with its bridge network, and `docker run` failed on `error
+  mounting "mqueue"`; the kernel probe gave `bridge=0` and `No such device` for `mqueue`. On v1.22.2 both were missing. `references/windows.md` has both runs.
 
 ## Eval prompts, and what they produced
 
@@ -220,8 +221,9 @@ listed. So the first question is which Smolfile the machine was created from.
 has no `CONFIG_POSIX_MQUEUE`, so every container fails on `/dev/mqueue`. On v1.38.2 the daemon
 comes up with its bridge network and then no container starts; through v1.22.2 `CONFIG_BRIDGE` was
 off too, and `dockerd` failed on `error creating default "bridge" network: operation not
-supported`. `references/windows.md` has both runs. Not re-run on 2026-12-03: it needs a Windows
-host, and this run was macOS only.
+supported`. `references/windows.md` has both runs. Re-run on Windows on 2026-12-04 against
+v1.38.3, twice, with the same results, so the answer stays no until a smolvm release carries
+libkrunfw #63.
 
 ## Re-verified on v1.38.2
 
@@ -287,8 +289,8 @@ Linux aarch64 at `memory = 1024`: the same lines.
 
 ## What was not run
 
-- **`dockerd` on Windows more than once.** The v1.38.2 daemon run was one run; the v1.22.2 answer
-  is the kernel probe, not a daemon run.
+- **A container on Windows with `CONFIG_POSIX_MQUEUE` on.** The v1.38.3 daemon ran twice and
+  the v1.38.2 one once; libkrunfw #63 is in no smolvm release yet.
 - **Driving the host-side `docker.sock` from a host `docker` client.** The socket is created and
   asserted; neither host here has a docker client to drive it with.
 - **Compose and Testcontainers themselves.** The packet verifies `docker info`, a nested container

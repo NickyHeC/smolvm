@@ -109,7 +109,7 @@ case "$kernel" in
         emit accel_access unknown
         blocked=1
         emit docker_in_machine unavailable
-        note "Docker in a machine cannot work on Windows: the bundled guest kernel has no POSIX message queues, so on v1.38.2 dockerd starts and every container fails mounting /dev/mqueue. See references/windows.md."
+        note "Docker in a machine cannot work on Windows: the bundled guest kernel has no POSIX message queues, so on v1.38.3 dockerd starts and every container fails mounting /dev/mqueue. See references/windows.md."
         ;;
 esac
 
