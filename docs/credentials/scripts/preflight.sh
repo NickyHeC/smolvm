@@ -11,7 +11,7 @@
 
 set -uo pipefail
 
-VERIFIED_VERSION="1.38.3"
+VERIFIED_VERSION="1.39.0"
 
 emit() { printf '%s=%s\n' "$1" "$2"; }
 

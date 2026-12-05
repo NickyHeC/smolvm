@@ -5,8 +5,8 @@ description: Gives a workload in a smolvm machine an API key or token it can use
 
 # A credential the machine can use and never hold
 
-Verified on **smolvm v1.38.3** on macOS arm64, 2026-12-04, on **v1.39.0** on Linux aarch64, 2026-12-04, and on **v1.34.0** on Linux x86_64, 2026-11-09, for everything that
-is decided on the host; on v1.38.3 and v1.38.2 on macOS arm64 **the substituted value also arrived at a real API**
+Verified on **smolvm v1.39.0** on macOS arm64 and on Linux aarch64, 2026-12-04, and on **v1.34.0** on Linux x86_64, 2026-11-09, for everything that
+is decided on the host; on v1.39.0, v1.38.3 and v1.38.2 on macOS arm64 **the substituted value also arrived at a real API**
 that answers only the right credentials, a test value. Done means the guest's variable is a placeholder, the value
 is nowhere in the guest, the machine's record or smolvm's database, TLS to the bound host goes
 through the machine's own CA, and a placeholder anywhere but a request header is refused before it
@@ -212,7 +212,7 @@ Full detail in `references/traps.md`.
 
 ## Platform arms
 
-`references/platforms.md`. macOS arm64 ran every script on v1.38.3, v1.29.0 and v1.22.2, and both hosts gave the same
+`references/platforms.md`. macOS arm64 ran every script on v1.39.0, v1.38.3, v1.29.0 and v1.22.2, and both hosts gave the same
 results on v1.18.2, on the default virtio-net backend and on `--net-backend tsi`. Windows ran by
 hand on v1.38.2 and v1.34.0 with the same answers, except that its guest search needs another route, because
 `machine exec -i` passes no piped input there. Linux x86_64 ran every script on v1.34.0 with the same results.
@@ -291,6 +291,18 @@ example.org` with `is not reachable under the machine's network allow_hosts`.
 
 On v1.38.3, 2026-12-04, twice: the same five refusals, the `:body` binding's `200` with the
 placeholder in the echo, and the same three answers at create.
+
+## Re-verified on v1.39.0, macOS arm64
+
+Run 2026-12-04 PT against v1.39.0 from the published release, checksum checked, under a fresh
+isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`;
+macOS only. Every step, bound to `httpbin.org` with
+a test value: `result=contained` and `query_refused=ok (403)`. The `GET /headers` of step 4 came
+back with the placeholder from both hosts and the test value from neither, and the test value sent
+as `Authorization: Basic` to `https://httpbin.org/basic-auth/user/pass` got `200`. Eval prompts 1
+to 3, twice: the same five refusals and the `200`; `502` with the variable unset at start and `200`
+with it unset only at exec; the wildcard binding created, the IP and the unreachable host refused,
+and the `:body` binding's `200` with the placeholder echoed.
 
 ## Re-verified on v1.39.0, Linux aarch64
 
