@@ -1,5 +1,15 @@
 # Teardown on Windows
 
+**Re-run on 2026-12-04 against smolvm v1.38.3** on Windows 11 Home build 10.0.26300 UBR 9974 x86_64,
+twice, once after each pass of every packet's Windows arm, with a running and a created machine
+added for step 1 each time. The sequence below ran as written: `machine delete --force --cascade`
+removed both machines, step 2 found no process left, and step 3 removed `%LOCALAPPDATA%\smolvm`
+(31979 and 31393 MB apparent), `smolvm-pack` (2471 and 3180 MB apparent), `smolvm-libs` (96 and 127
+MB) and `smolvm-image-archives` (3.7 MB). The three checks under "Verify" returned nothing; the name
+search took 129 and 131 s. Afterwards the host matched its listing from before the runs: the same 76
+entries in `%LOCALAPPDATA%`, 735 firewall rules with no filter naming smolvm, no smolvm process and
+the same `PATH` hashes.
+
 **Re-run on 2026-12-02 against smolvm v1.38.2** on Windows 11 Home build 10.0.26300 UBR 9974
 x86_64, as the cleanup after two passes of every packet's Windows arm, with a running and a created
 machine added for step 1. The sequence below ran as written: `machine delete --force --cascade`
@@ -35,10 +45,10 @@ not run here. Follow this page instead.
 
 **By default smolvm's state stays in the profile on Windows**: setting `$env:LOCALAPPDATA` moves
 nothing, because smolvm resolves the known folder through the Windows API, which ignores the
-variable. On v1.38.2 `SMOLVM_DATA_DIR=<root>` moved all four directories below under
-`<root>\AppData\Local` (the `install` packet's `references/windows.md` has it); `--state-dir`
-was not run. Without it, every test run writes into the real profile and teardown is the only way
-back.
+variable. On v1.38.2 and v1.38.3 `SMOLVM_DATA_DIR=<root>` moved all four directories below under
+`<root>\AppData\Local` (the `install` packet's `references/windows.md` has it), and on v1.38.3
+`--state-dir <root>` did the same. Without it, every test run writes into the real profile and
+teardown is the only way back.
 
 **The sizes are the surprise.** `%LOCALAPPDATA%\smolvm` reached **63285 MB** apparent after two
 passes of these runs on v1.38.2, and **30756 MB** in one set of runs before,
@@ -53,8 +63,8 @@ for a machine with no network, and local `--image` archives, from v1.23.0: it is
 directory's `smolvm-image-archives` that the macOS and Linux rows of `references/locations.md` name,
 and on Windows the cache directory is `%LOCALAPPDATA%` (`src/data/image_source.rs:500-504` at
 v1.34.0). The tested host had one from an earlier session, 29.8 MB; the runs above did not add to
-it. On v1.38.2 it appeared when a machine created without `--net` first started, 3.7 MB for
-`alpine`.
+it. On v1.38.2 and v1.38.3 it appeared when a machine created without `--net` first started,
+3.7 MB for `alpine`.
 
 ## The sequence
 

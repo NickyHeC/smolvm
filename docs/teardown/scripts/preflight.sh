@@ -58,7 +58,7 @@ case "$kernel" in
         emit unsupported "cuda"
         # Every path below is derived from HOME, so an install under a scratch
         # HOME (or a SMOLVM_DATA_DIR, on releases that honor it here) is
-        # self-contained. On Windows HOME does not move it; SMOLVM_DATA_DIR did on v1.38.2.
+        # self-contained. On Windows HOME does not move it; SMOLVM_DATA_DIR did on v1.38.3.
         emit state_relocatable via_home
         ;;
     Linux)
@@ -81,7 +81,7 @@ case "$kernel" in
         emit accel unknown
         emit accel_access unknown
         blocked=1
-        note "this script covers macOS and Linux. The Windows removal sequence is references/windows.md, run there by hand on v1.38.2."
+        note "this script covers macOS and Linux. The Windows removal sequence is references/windows.md, run there by hand on v1.38.3."
         exit_now=1
         ;;
 esac
