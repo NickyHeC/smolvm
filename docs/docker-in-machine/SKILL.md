@@ -5,7 +5,7 @@ description: Runs a Docker daemon inside a smolvm machine and shows it working t
 
 # A Docker daemon inside a machine
 
-Verified on **smolvm v1.38.3** on macOS arm64, 2026-12-04, on **v1.39.0** on Linux aarch64, 2026-12-04, and on **v1.34.0** on Linux x86_64, 2026-11-09. Done means `docker info` succeeds inside the guest, a nested container runs, and
+Verified on **smolvm v1.39.0** on macOS arm64 and on Linux aarch64, 2026-12-04, and on **v1.34.0** on Linux x86_64, 2026-11-09. Done means `docker info` succeeds inside the guest, a nested container runs, and
 Docker's data sits on the ext4 storage disk rather than the rootfs overlay.
 
 **On Windows no container runs in a machine.** Up to and including v1.22.2 the guest kernel had
@@ -161,7 +161,7 @@ verified**: neither host used here has a `docker` client.
 
 ## Platform arms
 
-- **macOS arm64**: v1.38.3, v1.38.2, v1.34.0 and v1.29.0 with the disk volumes, every check passed before and after a stop and
+- **macOS arm64**: v1.39.0, v1.38.3, v1.38.2, v1.34.0 and v1.29.0 with the disk volumes, every check passed before and after a stop and
   start; the bind-mount file on v1.29.0 too, the restart trap and its recovery included.
 - **Linux aarch64**: v1.18.2 and once on v1.22.2, with the Smolfile's memory at 1024 MiB: the Lima
   host could not boot larger guests inside the fixed 30 s readiness window, and the `install`
@@ -230,6 +230,17 @@ off too, and `dockerd` failed on `error creating default "bridge" network: opera
 supported`. `references/windows.md` has both runs. Not re-run on 2026-12-03: it needs a Windows
 host, and this run was macOS only.
 Nor on v1.38.3 on 2026-12-04, for the same reason.
+
+## Re-verified on v1.39.0, macOS arm64
+
+Run 2026-12-04 PT against v1.39.0 from the published release, checksum checked, under a fresh
+isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`;
+macOS only. Every step with the disk volumes: Docker
+29.10.1, `docker_root_device=ok (/dev/vda)`, `nested_container=ok (NESTED_OK)` and
+`result=docker_ok`, again after a stop and start. Eval prompts 1 and 2, twice: the same eight lines;
+no repro with `assets/docker.smolfile`, and with `assets/docker-bind-mounts.smolfile`
+`NO_BIND_MOUNTS_AFTER_RESTART` and `DOCKERD_DOWN`, brought back by `start-dockerd.sh` to
+`result=docker_ok` with `alpine:latest` listed. Prompt 3 needs a Windows host and was not run.
 
 ## Re-verified on v1.39.0, Linux aarch64
 
