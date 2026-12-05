@@ -5,9 +5,11 @@ description: Runs CUDA compute workloads inside a smolvm microVM against a real 
 
 # CUDA inside a machine
 
-Verified on **smolvm v1.38.3** against an **NVIDIA A10** (driver 580.105.08, Linux x86_64, Ubuntu
+Verified on **smolvm v1.39.0** against an **NVIDIA A10** (driver 580.105.08, Linux x86_64, Ubuntu
 22.04), 2026-12-04, and on **v1.38.2** against an **NVIDIA GeForce RTX 4050** (driver
-32.0.15.6626, Windows x86_64), 2026-12-02. Done means a program in the VM opens the device, creates a context, and moves
+32.0.15.6626, Windows x86_64), 2026-12-02. The A10 run was on v1.38.3, and v1.39.0 changes no CUDA
+code (`git diff v1.38.3 v1.39.0 -- crates/smolvm-cuda*` changes only each crate's version), though
+its guest kernel and libkrun are new. Done means a program in the VM opens the device, creates a context, and moves
 data to and from it.
 This version's scripts ran on the A10 on v1.38.3 on 2026-12-04, and its preflight and cleanup
 scripts on Linux aarch64 on v1.39.0 on 2026-12-04, and on v1.22.2 on 2026-10-03.
@@ -19,7 +21,7 @@ scripts on Linux aarch64 on v1.39.0 on 2026-12-04, and on v1.22.2 on 2026-10-03.
 > 16777216 elements; at `--mem 8192` the probe hung in 2 of 3 runs there, so the Windows line uses
 > 6144; see `references/windows.md`. The macOS
 > arm64 and Linux aarch64 hosts have no NVIDIA hardware, so what runs there is the no-GPU answer,
-> on v1.38.3 on macOS and v1.39.0 on Linux: the preflight reports `gpu_present=no` without
+> on v1.39.0 on both: the preflight reports `gpu_present=no` without
 > starting anything. On macOS
 > `--cuda` reaches a CPU emulation device, which the probe names rather than passing; on Linux
 > aarch64 that was last seen on v1.18.2, and on v1.38.2 the probe's 8192 MiB guest did not boot
@@ -49,8 +51,8 @@ whether your user can open `/dev/kvm`, and the host's own `libcuda` count. **If 
 this machine run CUDA", the preflight answers it and nothing else needs to run.** `result=blocked`
 with `gpu_present=no` saves the most time, because on a host with no NVIDIA GPU the probe starts a
 VM, reaches a CPU emulation device and returns a passing round trip, which reads like a yes.
-Verified on macOS arm64 on v1.16.1, v1.18.2, v1.22.2, v1.38.2 and v1.38.3: `gpu_present=no` and
-`unsupported=cuda`; on v1.22.2, v1.38.2 and v1.38.3 the note read `macOS has no CUDA driver, so --cuda has nothing to reach here.`
+Verified on macOS arm64 on v1.16.1, v1.18.2, v1.22.2, v1.38.2, v1.38.3 and v1.39.0: `gpu_present=no`
+and `unsupported=cuda`; on v1.22.2, v1.38.2, v1.38.3 and v1.39.0 the note read `macOS has no CUDA driver, so --cuda has nothing to reach here.`
 
 **2. Run the probe.**
 
@@ -148,7 +150,7 @@ Full detail in `references/traps.md`.
 ## Platform arms
 
 - **Linux x86_64 with an NVIDIA GPU**: **verified on an A10 on v1.38.3**, 2026-12-04 (driver
-  580.105.08), and on v1.34.0 (kernel 6.8.0-1064-nvidia) and v1.14.6, preflight through cleanup,
+  580.105.08), and stamped v1.39.0 as above, and on v1.34.0 (kernel 6.8.0-1064-nvidia) and v1.14.6, preflight through cleanup,
   with the probe run against two glibc images.
 - **Windows x86_64 with an NVIDIA GPU**: **verified on an RTX 4050 on v1.38.2**, on 2026-12-02,
   and on v1.22.2 and v1.14.6 (driver 32.0.15.6626), including the device name and a 1 MiB device
@@ -266,6 +268,16 @@ host_libcuda=0
 note=libcuda.so.1 is not in this host's loader cache; --cuda loads it on the host, and without it the guest reaches the CPU emulation device
 result=blocked
 ```
+
+## Re-verified on v1.39.0, macOS arm64, the no-GPU path
+
+Run 2026-12-04 PT against v1.39.0 from the published release, checksum checked, under a fresh
+isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`;
+macOS only. Both passes: the preflight said `gpu_present=no` and `result=blocked`, the probe reached
+the emulation device, `device_kind=cpu_emulation` and `result=cpu_emulation_not_gpu`, and the
+Vulkan line in `docs/gpu.md` printed `Virtio-GPU Venus (Apple M4)`. Eval prompts 1 to 3, twice: the
+same six lines and exit code 1; the guest's `/opt/smolvm-cuda` list and absences as on v1.38.3; and
+the same five preflight lines.
 
 ## Re-verified on v1.39.0, Linux aarch64, the no-GPU path
 

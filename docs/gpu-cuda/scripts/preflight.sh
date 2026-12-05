@@ -7,8 +7,8 @@
 
 set -uo pipefail
 
-# The Linux GPU path last ran on 1.34.0; the no-GPU answer on macOS on 1.22.2.
-VERIFIED_VERSION="1.38.3"
+# The Linux GPU path last ran on 1.38.3; the no-GPU answer on macOS on 1.39.0.
+VERIFIED_VERSION="1.39.0"
 
 emit() { printf '%s=%s\n' "$1" "$2"; }
 note() { printf 'note=%s\n' "$1"; }
