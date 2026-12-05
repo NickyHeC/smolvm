@@ -103,6 +103,14 @@ one run, it started in 557 s, `--count 3` made three children in 15 s, try-1's c
 the host with `git am`, two task branches took 5 s, and both headless `claude -p` runs printed
 `Invalid API key` within 408 s.
 
+On macOS arm64 with v1.39.0 (2026-12-04), two runs from fresh `HOME`s, with a placeholder key: the
+first start took 16 and 18 s, installing Claude Code 2.1.337 and OpenCode 1.19.6, and a restart
+took 0 s both times. `git status` worked on the mounted repo, the forwarded key was listed, a file
+the guest wrote appeared on the host, and the guest held only the placeholder. `claude -p hi`
+printed `Invalid API key`. The branch source started in 14 and 13 s, `--count 3` made three
+children in 2 and 1 s, try-1's commit applied on the host with `git am`, two task branches took
+under 2 s, and both headless runs printed `Invalid API key`.
+
 On macOS arm64 with v1.38.3 (2026-12-04), two runs from fresh `HOME`s, with a placeholder key: the
 first start took 18 s both times, installing Claude Code 2.1.337 and OpenCode 1.19.6, and a restart
 took 1 s and 0 s. `git status` worked on the mounted repo, the forwarded key was listed, a file the
