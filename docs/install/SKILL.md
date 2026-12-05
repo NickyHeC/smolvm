@@ -204,7 +204,7 @@ Run 2026-12-04 PT against v1.39.0 from the published release, checksum checked, 
 fresh isolated `HOME`; Linux only. Both passes: `result=not_installed`, the installer printed `Installing version: 1.39.0` and
 `Checksum verified`, then `result=ready`, `guest_kernel=Linux 6.18.60`, `result=boot_ok` and a
 clean cleanup. The preflight says `version_status=newer` because its `VERIFIED_VERSION` is still
-1.38.3. The readiness trap in `references/traps.md` has what failed elsewhere that evening.
+1.38.3.
 Eval prompts 1 and 3, twice: `result=boot_ok`, the throwaway install under its own `HOME`, and the
 uninstall.
 

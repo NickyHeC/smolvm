@@ -159,8 +159,7 @@ Full detail in `references/traps.md`.
 - **Linux aarch64**: no NVIDIA hardware on the host tested. The preflight and the probe
   against the CPU emulation device were run on v1.18.2. On v1.22.2 the probe timed out on that
   host's memory before reaching the device, and on v1.38.2 its 8192 MiB guest did not boot there,
-  while the preflight said `gpu_present=no`. On v1.39.0 the guest missed the boot window in one pass
-  and booted in the other, where the probe had not returned after 20 minutes and was stopped.
+  while the preflight said `gpu_present=no`. Its v1.39.0 runs are below.
 - **Multi-GPU, branches of a `--cuda` machine, machines restored from its checkpoint, and a
   training or inference workload**: not run anywhere.
 
