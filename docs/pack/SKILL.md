@@ -8,7 +8,7 @@ description: Turns an image, or a machine already provisioned, into a single sel
 For macOS first-import performance, storage seed behavior and a file-heavy
 reproduction, see [macOS storage seeds](references/macos-storage-seeds.md).
 
-Verified on **smolvm v1.38.3** on macOS arm64, 2026-12-04, on **v1.38.2** on Linux aarch64, 2026-12-02, and on **v1.34.0** on Linux x86_64, 2026-11-09. Done means the artifact runs a command in a real VM and, for a machine pack, **the state you installed is still
+Verified on **smolvm v1.39.0** on macOS arm64, 2026-12-04, on **v1.38.2** on Linux aarch64, 2026-12-02, and on **v1.34.0** on Linux x86_64, 2026-11-09. Done means the artifact runs a command in a real VM and, for a machine pack, **the state you installed is still
 inside it**.
 
 **The assertion that matters is a value, not a boot.** A pack that lost its rootfs still boots,
@@ -241,7 +241,7 @@ Full detail with the evidence in `references/traps.md`. The ones that cost the m
 
 ## Platform arms
 
-- **macOS arm64**: verified on v1.38.3 and v1.38.2, the SSH agent forwarding included; on v1.22.2 also a branched source, and
+- **macOS arm64**: verified on v1.39.0, v1.38.3 and v1.38.2, the SSH agent forwarding included; on v1.22.2 also a branched source, and
   a pack of a restored machine on v1.18.2. An extra `Signing binary with hypervisor entitlements`
   step runs here that does not on Linux.
 - **Linux aarch64**: verified on v1.38.2 and v1.14.6, and partly on v1.39.0, below. Not run on v1.18.2 or v1.22.2: `pack create --image`
@@ -343,6 +343,19 @@ of the two VMs and `result=ready`; `pack-machine.sh` then exported in 1 s anyway
 On v1.38.3, 2026-12-04, twice, the preflight gave `exporter_memory_mib=4096` and `result=ready`,
 with `free_memory_mib=4864` and then 4746, so `exporter_memory_ok=yes` both times; `pack-machine.sh`
 exported in 0 and 1 s.
+
+## Re-verified on v1.39.0, macOS arm64
+
+Run 2026-12-04 PT against v1.39.0 from the published release, checksum checked, under a fresh
+isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`;
+macOS only. Every step: `result=artifacts_good (2 of
+2 artifacts)`, `machine_pack_carried_rootfs=ok (PACKED_STATE_PRESENT)`, the by-hand `--single-file`
+artifact carried the source's marker, and the image artifact's `run --ssh-agent` listed the
+throwaway key. The preflight said `exporter_memory_ok=yes` both times (5705 and 5558 MiB free).
+Eval prompts 1 to 3, twice: `result=artifacts_good (2 of 2 artifacts)` with a 34284 KB sidecar
+packed in 1 s; the image pack read as the machine's gave the same three lines and `result=FAILED`;
+and the preflight gave `exporter_memory_mib=4096`, `result=ready` and `exporter_memory_ok=yes`, with
+6256 and then 5404 MiB free.
 
 ## Re-verified on v1.39.0, Linux aarch64
 
