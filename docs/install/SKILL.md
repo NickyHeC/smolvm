@@ -5,7 +5,7 @@ description: Installs smolvm from a published release and proves the host can ac
 
 # Installing smolvm and proving it works
 
-Verified on **smolvm v1.38.3** on macOS arm64, 2026-12-04, on **v1.39.0** on Linux aarch64, 2026-12-04, and on **v1.34.0** on Linux x86_64, 2026-11-09. Done means `smolvm --version` prints the release version **and** a throwaway VM has run
+Verified on **smolvm v1.39.0** on macOS arm64 and on Linux aarch64, 2026-12-04, and on **v1.34.0** on Linux x86_64, 2026-11-09. Done means `smolvm --version` prints the release version **and** a throwaway VM has run
 one command and exited. A version number alone proves nothing: on every
 platform here there is at least one way for the install to succeed and every VM start to fail.
 
@@ -135,7 +135,7 @@ included, so read the plain report first.
 
 ## Platform arms
 
-- **macOS arm64**: verified on v1.38.3 and v1.38.2. The path-length rule in `references/traps.md`
+- **macOS arm64**: verified on v1.39.0, v1.38.3 and v1.38.2. The path-length rule in `references/traps.md`
   applies before v1.35.4, and to a named network (`--network`) on every release.
 - **Linux aarch64**: verified on v1.39.0, v1.38.2 and v1.18.2, and run once on v1.22.2 and on v1.34.0. **Linux x86_64**: verified on
   v1.34.0, twice, on an NVIDIA A10 cloud host. The `kvm` group check applies to every
@@ -196,6 +196,17 @@ second time `Library/Caches/smolvm-pack` too, and printed `success: smolvm has b
 
 On v1.38.3, 2026-12-04, twice: `success: smolvm has been uninstalled`, and `find` listed
 `.local/state/smolvm-skills` and `Library/Caches/smolvm-image-archives` both times.
+
+## Re-verified on v1.39.0, macOS arm64
+
+Run 2026-12-04 PT against v1.39.0 from the published release, checksum checked, under a fresh
+isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`;
+macOS only. Both passes: `result=not_installed`, the installer printed `Installing version: 1.39.0`
+and `Checksum verified`, then `result=ready`, `guest_kernel=Linux 6.18.60`, `result=boot_ok` and a
+clean cleanup. The 207-byte `HOME` gave the same results as on v1.38.3, below, the `--network`
+failure included. Eval prompts 1 to 3, twice: `result=boot_ok`, a 52-byte `HOME` with
+`socket_path_bytes=106`, `socket_path_status=aliased` and `result=boot_ok`, and after the uninstall
+`find` listed the same two paths.
 
 ## Re-verified on v1.39.0, Linux aarch64
 
