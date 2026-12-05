@@ -5,7 +5,7 @@ description: "Drives smolvm programmatically over its local HTTP API (smolvm ser
 
 # Driving smolvm over HTTP
 
-Verified on **smolvm v1.38.3** on macOS arm64, 2026-12-04, on **v1.39.0** on Linux aarch64, 2026-12-04, and on **v1.34.0** on Linux x86_64, 2026-11-09. Done means a machine went through
+Verified on **smolvm v1.39.0** on macOS arm64 and on Linux aarch64, 2026-12-04, and on **v1.34.0** on Linux x86_64, 2026-11-09. Done means a machine went through
 its whole lifecycle over HTTP and `GET /api/v1/machines/<name>` answers `NOT_FOUND` at the end.
 
 Two rules run through everything here, and both are the same shape: **a 200 is not a result.**
@@ -171,7 +171,7 @@ messages, and `branch-and-checkpoint` covers pause alongside checkpoints.
 
 ## Platform arms
 
-- **macOS arm64**: v1.38.3, v1.38.2, v1.34.0 and v1.29.0 over both, v1.27.3 over the Unix socket, and v1.22.2 over both.
+- **macOS arm64**: v1.39.0, v1.38.3, v1.38.2, v1.34.0 and v1.29.0 over both, v1.27.3 over the Unix socket, and v1.22.2 over both.
 - **Linux aarch64**: v1.18.2 over the Unix socket, 2026-09-24, `result=lifecycle_ok` with all
   eleven checks. The single v1.22.2 run failed only at `machines_empty`, the check that then
   required an empty machine list, on `image-seed-*` helpers an interrupted run had left listed. On
@@ -230,6 +230,17 @@ On v1.38.2, 2026-12-03, macOS arm64: the same `422` and `404`, the 422 now endin
 column 62` after a longer list of fields, and no machine was created.
 
 On v1.38.3, 2026-12-04, twice: the same, still `column 62`.
+
+## Re-verified on v1.39.0, macOS arm64
+
+Run 2026-12-04 PT against v1.39.0 from the published release, checksum checked, under a fresh
+isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`;
+macOS only. Every step, over the Unix socket and
+over TCP: `result=lifecycle_ok`; `serve openapi` wrote 62 paths. `serve start --listen
+0.0.0.0:<port>` without TLS was refused. Eval prompts 1 to 3, twice: `result=lifecycle_ok` over
+both; the upload right after start did not reproduce, 0 of 3; and the misnamed field got the `422`,
+still `column 62` (its list of fields now includes `noWorkspace`), the missing machine the `404`,
+and no machine was created.
 
 ## Re-verified on v1.39.0, Linux aarch64
 
