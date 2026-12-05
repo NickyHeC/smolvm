@@ -227,11 +227,14 @@ Full detail in `references/traps.md`. The ones that cost the most:
 and **Linux aarch64** on v1.18.2 and once on v1.22.2, with the one difference that Linux needs no
 `--branchable`. On v1.16.1 Linux aarch64 refused `--store` and froze a branch source; from v1.18.2
 it does neither. **Linux x86_64**
-ran every script on v1.34.0, twice, with the same results. **Windows** on v1.38.2 checkpoints to a file and restores it, and pauses and
-resumes, from a machine with `--net`, `--branchable` or not; without `--net` both fail on
-`active virtio-fs DAX mappings`. **No branch can be made there**: from v1.38.0 `branch
---freeze-source` fails with `create snapshot dir ... (os error 3)`, and without the flag it is
-refused. `--store` is refused, so `checkpoint.sh` cannot run there.
+ran every script on v1.34.0, twice, with the same results. **Windows** on v1.39.0 checkpoints to a file and restores it, and pauses and
+resumes, from a machine with `--net`, with or without `--branchable`: 8 of 8 each, 14 restores of
+14, and 26 pauses of 26 in a loop. On v1.38.3 the checkpoint without `--branchable` wrote its file
+3 times in 8, and 4 in 8 in the same hour as v1.39.0 wrote 8 in 8, the rest timing out (`os error
+10060`) or hanging. Without `--net` both fail on
+`active virtio-fs DAX mappings`. **A branch can be made there again from v1.39.0** (#2545), with
+`--freeze-source` only, and the source stays `frozen`; from v1.38.0 to v1.38.3 it failed with
+`create snapshot dir ... (os error 3)`. `--store` is refused, so `checkpoint.sh` cannot run there.
 From v1.23.0 a checkpoint from an arm64 Mac restores on arm64 Linux, run once from this Mac to Lima.
 
 ## Eval prompts, and what they produced
