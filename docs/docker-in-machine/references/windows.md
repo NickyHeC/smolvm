@@ -3,7 +3,21 @@
 **Not a Windows use case, and this is where the page stops.** The cause is in the bundled guest
 kernel, not in the procedure, so there is no configuration a user can reach for.
 
-## On v1.38.2: `dockerd` starts, and no container does
+## On v1.39.0, v1.38.3 and v1.38.2: `dockerd` starts, and no container does
+
+**Re-run on 2026-12-04 against v1.39.0**, twice, with the same results as on v1.38.3: `bridge=0`,
+`No such device` for `mqueue` and no `mqueue` line in `/proc/filesystems`; `dockerd` 29.10.1 up
+after 3.5 s on `overlayfs` in both runs with `/var/lib/docker` on `/dev/vda`, `docker pull` worked,
+and both `docker run` lines failed at `error mounting "mqueue" to rootfs at "/dev/mqueue"`; after a
+stop and a start `dockerd` answered after 0.4 and 0.5 s with `alpine:latest` still listed. v1.39.0
+pins libkrunfw `db051861`, the commit before #63.
+
+**Re-run on 2026-12-04 against v1.38.3**, twice, with the same results as the v1.38.2 run below:
+the probe gave `bridge=0` and `No such device` for `mqueue`, `/proc/filesystems` had no `mqueue`
+line, and the packet's Smolfile brought `dockerd` 29.10.1 up after 3.7 and 3.4 s on `overlayfs`
+with `/var/lib/docker` on `/dev/vda`, `docker pull` worked, and both `docker run` lines failed at
+`error mounting "mqueue" to rootfs at "/dev/mqueue"`. After `machine stop` and `machine start`,
+`dockerd` answered again after 0.5 s with `alpine:latest` still listed.
 
 Run on 2026-12-02 on Windows 11 Home build 10.0.26300 UBR 9974, guest kernel 6.18.60. The kernel
 probe below gave `bridge=0` twice, so bridge networking is now in the guest kernel, and
@@ -120,8 +134,9 @@ which is the case the section at the top of this page covers.
 
 ## What would change this
 
-A libkrunfw Windows config change turning on `CONFIG_POSIX_MQUEUE`; `CONFIG_BRIDGE` is already on
-by v1.38.2. Nothing in smolvm. Until then, use the `dev-env` or `local-api` packets on Windows and run containers
+A smolvm release whose libkrunfw has `CONFIG_POSIX_MQUEUE` on for Windows: libkrunfw #63 made
+that change on 2026-12-04, after v1.38.3, and v1.39.0 still pins the commit before it. `CONFIG_BRIDGE` is already on by v1.38.2. Nothing in
+smolvm's own code. Until then, use the `dev-env` or `local-api` packets on Windows and run containers
 somewhere else.
 
 `guides/docker-in-a-machine.md` carries no platform note and reads as applying to every host
