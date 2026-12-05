@@ -5,7 +5,7 @@ description: Runs untrusted code in a throwaway smolvm microVM against a repo it
 
 # Running untrusted work in a throwaway machine
 
-Verified on **smolvm v1.38.3** on macOS arm64, 2026-12-04, and on **v1.38.2** on Linux aarch64,
+Verified on **smolvm v1.39.0** on macOS arm64, 2026-12-04, and on **v1.38.2** on Linux aarch64,
 2026-12-02, by the offline route, the network-on route and the cancel, and on Linux x86_64 by all
 three on v1.34.0, 2026-11-09. Done
 means the command's output landed in your writable directory,
@@ -222,8 +222,8 @@ Read these when the situation calls for them; they are not needed for a normal r
 - **Linux x86_64**: **every step, twice, on v1.34.0**, 2026-11-09, on an NVIDIA A10 cloud host,
   the 8192 MiB bake helper included. The mount ceiling in step 1 was measured there.
 - **macOS arm64**: **the offline route, the network-on route and the cancel path on both were run
-  here on v1.23.0**, 2026-10-04, on v1.34.0, 2026-11-09, on v1.38.2, 2026-12-02, and on v1.38.3,
-  2026-12-04; on v1.24.0 to v1.29.0 everything but
+  here on v1.23.0**, 2026-10-04, on v1.34.0, 2026-11-09, on v1.38.2, 2026-12-02, and on v1.38.3 and
+  v1.39.0, 2026-12-04; on v1.24.0 to v1.29.0 everything but
   the offline route (#1819). Before v1.20.2 the offline shape is unavailable (#1192, reproduced
   3 of 3 on v1.18.2), and `references/macos.md` gives the routes run on v1.18.2.
 - **Windows x86_64**: the offline shape is unavailable for a different reason, the bake never
@@ -307,6 +307,19 @@ something unusable.
 On v1.38.2, 2026-12-03: `offline_shape=available` and `result=ready`.
 
 On v1.38.3, 2026-12-04, twice: the same.
+
+## Re-verified on v1.39.0, macOS arm64
+
+Run 2026-12-04 PT against v1.39.0 from the published release, checksum checked, under a fresh
+isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`;
+macOS only. Both passes: `offline_shape=available`, `baked in 4s`, `used_host_cache=yes`,
+`inside_network=ok (blocked)`, `artifact=ok (42)`, `repo_unchanged=ok`, `result=isolation_held`; the
+network-on route with `inside_network=ok (REACHED)`; `--allow-host example.com` reached it and not
+`example.org`; the cancel printed `cancelled=<pid> config=<vm dir>/boot-config.json` and
+`result=clean`; the shell by hand and the persistent machine with no network as above, the latter
+printing `42`. Eval prompts 1 to 3, twice: the bake, the run and `result=isolation_held`; `No
+machines found` at 25 s, the cancel's `result=clean`, and `run.sh` back after 26 s with
+`cli_exit=1`; and `result=ready`.
 
 ## Re-verified on v1.39.0, Linux aarch64
 
