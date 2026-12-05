@@ -5,7 +5,7 @@ description: Keeps a persistent smolvm machine with its dependencies already ins
 
 # A persistent dev machine
 
-Verified on **smolvm v1.38.3** on macOS arm64, 2026-12-04, on **v1.39.0** on Linux aarch64, 2026-12-04, and on **v1.34.0** on Linux x86_64, 2026-11-09. Done means a second `start` is fast, skips provisioning, and the packages installed in
+Verified on **smolvm v1.39.0** on macOS arm64 and on Linux aarch64, 2026-12-04, and on **v1.34.0** on Linux x86_64, 2026-11-09. Done means a second `start` is fast, skips provisioning, and the packages installed in
 the first session are still there.
 
 The whole use case turns on one fact: **`init` runs once, not on every start**, as
@@ -169,7 +169,7 @@ Full detail in `references/traps.md`. The ones that cost the most:
   ready within 30 seconds`: on a small or busy host lower `memory` before suspecting smolvm, and
   check the mount source first (the `install` packet's traps have the numbers). On v1.38.2 the
   Smolfile as shipped passed every check.
-- **macOS arm64**: the scripts were run here on v1.38.3, v1.38.2 and v1.34.0 as shipped, and every
+- **macOS arm64**: the scripts were run here on v1.39.0, v1.38.3, v1.38.2 and v1.34.0 as shipped, and every
   check passed.
 - **Linux x86_64**: verified on v1.34.0, twice, on an NVIDIA A10 cloud host, with the Smolfile as
   shipped.
@@ -252,6 +252,15 @@ once, was 0 of 20 fresh and after a restart. The long-lived workload stays the r
 
 On v1.38.3, 2026-12-04, twice from fresh `HOME`s: 0 of 20 fresh and 0 of 20 after a restart, with
 and without a workload command.
+
+## Re-verified on v1.39.0, macOS arm64
+
+Run 2026-12-04 PT against v1.39.0 from the published release, checksum checked, under a fresh
+isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`;
+macOS only. Every step, with the Smolfile as shipped:
+`result=up`, `init_ran_once=ok (yes)`, `package_version=ok (2.34.2)`, `tmp_file=ok (WIPED)` and
+`result=persistent`. Eval prompts 1 to 3, twice: 0 of 20 exec failures fresh and 0 of 20 after a
+restart, with and without a workload command, and the same twelve lines.
 
 ## Re-verified on v1.39.0, Linux aarch64
 
