@@ -5,7 +5,7 @@ description: Saves a running smolvm machine as checkpoints on a schedule, keeps 
 
 # Checkpoints, restores, pauses and branches
 
-Verified on **smolvm v1.38.3** on macOS arm64, 2026-12-04, on **v1.38.2** on Linux aarch64, 2026-12-02, and on **v1.34.0** on Linux x86_64, 2026-11-09. Done means a restore
+Verified on **smolvm v1.38.3** on macOS arm64, 2026-12-04, on **v1.39.0** on Linux aarch64, 2026-12-04, and on **v1.34.0** on Linux x86_64, 2026-11-09. Done means a restore
 brings back both the disk and the memory you left, the schedule keeps exactly the checkpoints you
 asked for and no fewer, and every child of a branch starts from a state you still hold as a
 checkpoint after the children are gone.
@@ -224,7 +224,7 @@ Full detail in `references/traps.md`. The ones that cost the most:
 ## Platform arms
 
 `references/platforms.md` has each arm. In short: **macOS arm64** ran every step here on v1.38.3 and v1.29.0,
-and **Linux aarch64** on v1.18.2 and once on v1.22.2, with the one difference that Linux needs no
+and **Linux aarch64** on v1.39.0, v1.18.2 and once on v1.22.2, with the one difference that Linux needs no
 `--branchable`. On v1.16.1 Linux aarch64 refused `--store` and froze a branch source; from v1.18.2
 it does neither. **Linux x86_64**
 ran every script on v1.34.0, twice, with the same results. **Windows** on v1.38.2 checkpoints to a file and restores it, and pauses and
@@ -293,11 +293,23 @@ counter read `ram before=40 after=41` across a 10 s pause, then 44 three seconds
 On v1.38.3, 2026-12-04, twice: `paused` listed, and the counter read `ram before=41 after=42` across
 the pause, then 45 three seconds later.
 
+## Re-verified on v1.39.0, Linux aarch64
+
+Run 2026-12-04 PT against v1.39.0 from the published release, checksum checked, on Lima
+`linux-kvm` (Ubuntu 24.04 aarch64, 11 GiB, nested on a 16 GiB M4 Mac), twice, each pass from a
+fresh isolated `HOME`; Linux only. Every step, both passes: `result=schedule_ok` with 4 of 4 captures, the longest 2 and 3 s, three
+generations listed, restores of `~2` and the newest holding the source's RAM token, a pause and
+resume with the counter at 32 then 36 in both passes, and both children of a batch branch holding
+one token while the single branch kept the source's. v1.38.3's one Lima run gave the same, with
+the counter at 31 then 35; the pause and resume changes in v1.39.0 changed no result here.
+Eval prompts 1 to 3, twice: `result=schedule_ok`, two restores, a branch, and across the pause
+`ram before=42 after=43 after_3s=46` in both.
+
 ## Re-verified on v1.38.3
 
 Run 2026-12-04 PT against v1.38.3 from the published release, checksum checked, under a fresh
 isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`.
-Linux was not run on this release, so its stamp stays on v1.38.2. Every step: `result=schedule_ok`
+On Linux this release ran once, before v1.39.0 replaced it; the Linux stamp is in the section above. Every step: `result=schedule_ok`
 with 4 of 4 captures, three generations listed, restores of `~2` and the newest holding the source's
 RAM token, a pause and resume with the counter at 32 then 36 in the first pass and 33 then 37 in the
 second, and both children of a batch branch holding one token.

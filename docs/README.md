@@ -13,8 +13,8 @@ Each packet's `SKILL.md` opens with the release and platforms it last ran on. No
 Find the task, then run its packet's first step: a read-only check that ends in `result=ready`
 (`result=clean` for teardown) when this host can do the task. Call each script by its path in this
 directory, from a working directory of your own, since the scripts write to the current directory. Each first step ran as written on v1.38.3 on
-macOS arm64, and on v1.38.2 on Linux aarch64, where teardown's said `result=dirty`, for a record its
-own run left (teardown's SKILL.md has it).
+macOS arm64, and on v1.39.0 on Linux aarch64. On v1.38.2 on Linux teardown's said `result=dirty`,
+for a record its own run left (teardown's SKILL.md has it).
 
 | Task | Packet | First step |
 |---|---|---|

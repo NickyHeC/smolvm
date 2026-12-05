@@ -2,7 +2,7 @@
 
 | | macOS arm64 | Linux aarch64 | Linux x86_64 | Windows x86_64 |
 |---|---|---|---|---|
-| run here | every step, v1.23.0 | every step, v1.18.2, and once on v1.22.2; a Mac checkpoint restored on v1.23.0 | not run | by hand, v1.38.2, v1.34.0 and v1.22.2 |
+| run here | every step, v1.23.0 | every step, v1.39.0, v1.18.2, and once on v1.22.2; a Mac checkpoint restored on v1.23.0 | not run | by hand, v1.38.2, v1.34.0 and v1.22.2 |
 | `checkpoint` file without `--branchable` | works from v1.20.0, refused before | works | worked on v1.14.2 | with `--net`, works on v1.38.2; without it, fails (`active virtio-fs DAX mappings`); fails v1.28.1 to v1.34.0 (`os error 1784`) |
 | `pause` without `--branchable` | works from v1.20.0, refused before | works | not run | with `--net`, works on v1.38.2 but hung in 2 of 7 (#2468); without it, fails as the checkpoint; worked on v1.22.2 |
 | `checkpoint --store` | works; needs `--branchable` before v1.24.0 | works (refused on v1.16.1) | not run | refused |

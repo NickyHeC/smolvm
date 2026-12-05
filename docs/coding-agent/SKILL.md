@@ -13,7 +13,9 @@ were verified on **v1.38.3** on macOS arm64, 2026-12-04, and on **v1.38.2**, 202
 API request in the same way.
 On Linux aarch64 (a nested Lima VM) on **v1.38.2**, 2026-12-03, the first procedure was verified
 the same way twice, its restart did not boot, and the other two were verified once with the
-source's `memory` at 2048; `README.md` has the timings.
+source's `memory` at 2048; `README.md` has the timings. On v1.39.0, 2026-12-04, the agent's
+first start missed the 30 s boot window in both passes on a host already short of memory, so the
+Linux stamp stays on v1.38.2.
 Done means the agent runs inside the machine, the real API key never appears in it, and the agent's
 work reaches the host repo.
 

@@ -5,7 +5,7 @@ description: Runs a Docker daemon inside a smolvm machine and shows it working t
 
 # A Docker daemon inside a machine
 
-Verified on **smolvm v1.38.3** on macOS arm64, 2026-12-04, on **v1.38.2** on Linux aarch64, 2026-12-02, and on **v1.34.0** on Linux x86_64, 2026-11-09. Done means `docker info` succeeds inside the guest, a nested container runs, and
+Verified on **smolvm v1.38.3** on macOS arm64, 2026-12-04, on **v1.39.0** on Linux aarch64, 2026-12-04, and on **v1.34.0** on Linux x86_64, 2026-11-09. Done means `docker info` succeeds inside the guest, a nested container runs, and
 Docker's data sits on the ext4 storage disk rather than the rootfs overlay.
 
 **On Windows no container runs in a machine.** Up to and including v1.22.2 the guest kernel had
@@ -231,11 +231,22 @@ supported`. `references/windows.md` has both runs. Not re-run on 2026-12-03: it 
 host, and this run was macOS only.
 Nor on v1.38.3 on 2026-12-04, for the same reason.
 
+## Re-verified on v1.39.0, Linux aarch64
+
+Run 2026-12-04 PT against v1.39.0 from the published release, checksum checked, on Lima
+`linux-kvm` (Ubuntu 24.04 aarch64, 11 GiB, nested on a 16 GiB M4 Mac), twice, each pass from a
+fresh isolated `HOME`; Linux only. Every step with the disk volumes, both passes: Docker 29.10.1, `storage_driver=ok (overlayfs)`,
+`docker_root_device=ok (/dev/vda)` and `result=docker_ok`, before and after a stop and start.
+Eval prompts 1 and 2 with `assets/docker.smolfile`, twice: `result=docker_ok` before and after the
+restart. With `assets/docker-bind-mounts.smolfile` the second pass gave `NO_BIND_MOUNTS_AFTER_RESTART`,
+`DOCKERD_DOWN` and `result=docker_ok` after `start-dockerd.sh`; in the first, dockerd stopped with
+`timeout waiting for containerd to start` on both starts.
+
 ## Re-verified on v1.38.3
 
 Run 2026-12-04 PT against v1.38.3 from the published release, checksum checked, under a fresh
 isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`.
-Linux was not run on this release, so its stamp stays on v1.38.2. Every step with the disk volumes:
+On Linux this release ran once, before v1.39.0 replaced it; the Linux stamp is in the section above. Every step with the disk volumes:
 Docker 29.10.1, `docker_root_device=ok (/dev/vda)`, `nested_container=ok (NESTED_OK)` and
 `result=docker_ok`, again after a stop and start.
 

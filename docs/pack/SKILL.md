@@ -244,7 +244,7 @@ Full detail with the evidence in `references/traps.md`. The ones that cost the m
 - **macOS arm64**: verified on v1.38.3 and v1.38.2, the SSH agent forwarding included; on v1.22.2 also a branched source, and
   a pack of a restored machine on v1.18.2. An extra `Signing binary with hypervisor entitlements`
   step runs here that does not on Linux.
-- **Linux aarch64**: verified on v1.38.2 and v1.14.6. Not run on v1.18.2 or v1.22.2: `pack create --image`
+- **Linux aarch64**: verified on v1.38.2 and v1.14.6, and partly on v1.39.0, below. Not run on v1.18.2 or v1.22.2: `pack create --image`
   failed with `agent did not become ready within 30 seconds`, with or without `--mem 1024`,
   because the pull helper does not take `--mem`, and the golden machine's start failed the same
   way. That host could not boot guests above 2048 MiB in time, which the `install` packet's traps
@@ -344,11 +344,23 @@ On v1.38.3, 2026-12-04, twice, the preflight gave `exporter_memory_mib=4096` and
 with `free_memory_mib=4864` and then 4746, so `exporter_memory_ok=yes` both times; `pack-machine.sh`
 exported in 0 and 1 s.
 
+## Re-verified on v1.39.0, Linux aarch64
+
+Run 2026-12-04 PT against v1.39.0 from the published release, checksum checked, on Lima
+`linux-kvm` (Ubuntu 24.04 aarch64, 11 GiB, nested on a 16 GiB M4 Mac), twice, each pass from a
+fresh isolated `HOME`; Linux only. **Partly.** The preflight said `exporter_memory_mib=4096` and `exporter_memory_ok=yes`, then
+`pack-image.sh` and `pack-machine.sh` failed in both passes with `no boot progress for 30 seconds`:
+the exporter VM, the image seed helper and the golden machine at the default 5464 MiB, on a host
+already short of memory (the readiness trap in `install/references/traps.md`). The by-hand single
+file pack of a 1024 MiB machine carried its rootfs (`machine_pack_carried_rootfs=ok`), both
+passes. The Linux stamp stays on v1.38.2.
+Eval prompt 3 said `result=ready` twice; 1 and 2 failed at the pack as above.
+
 ## Re-verified on v1.38.3
 
 Run 2026-12-04 PT against v1.38.3 from the published release, checksum checked, under a fresh
 isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`.
-Linux was not run on this release, so its stamp stays on v1.38.2. Every step: `result=artifacts_good
+On Linux this release ran once, before v1.39.0 replaced it; the Linux runs are in the section above. Every step: `result=artifacts_good
 (2 of 2 artifacts)`, `machine_pack_carried_rootfs=ok (PACKED_STATE_PRESENT)`, the by-hand
 `--single-file` artifact carried the source's marker, and the image artifact's `run --ssh-agent`
 listed the throwaway key. The preflight said `exporter_memory_ok=no` (2769 MiB free, 4096 asked) in

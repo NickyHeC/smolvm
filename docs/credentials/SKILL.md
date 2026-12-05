@@ -5,7 +5,7 @@ description: Gives a workload in a smolvm machine an API key or token it can use
 
 # A credential the machine can use and never hold
 
-Verified on **smolvm v1.38.3** on macOS arm64, 2026-12-04, on **v1.38.2** on Linux aarch64, 2026-12-02, and on **v1.34.0** on Linux x86_64, 2026-11-09, for everything that
+Verified on **smolvm v1.38.3** on macOS arm64, 2026-12-04, on **v1.39.0** on Linux aarch64, 2026-12-04, and on **v1.34.0** on Linux x86_64, 2026-11-09, for everything that
 is decided on the host; on v1.38.3 and v1.38.2 on macOS arm64 **the substituted value also arrived at a real API**
 that answers only the right credentials, a test value. Done means the guest's variable is a placeholder, the value
 is nowhere in the guest, the machine's record or smolvm's database, TLS to the bound host goes
@@ -292,11 +292,21 @@ example.org` with `is not reachable under the machine's network allow_hosts`.
 On v1.38.3, 2026-12-04, twice: the same five refusals, the `:body` binding's `200` with the
 placeholder in the echo, and the same three answers at create.
 
+## Re-verified on v1.39.0, Linux aarch64
+
+Run 2026-12-04 PT against v1.39.0 from the published release, checksum checked, on Lima
+`linux-kvm` (Ubuntu 24.04 aarch64, 11 GiB, nested on a 16 GiB M4 Mac), twice, each pass from a
+fresh isolated `HOME`; Linux only. Every step, bound to `httpbin.org`, both passes: `result=up`, `query_refused=ok (403)`,
+`bound_host_real_value_count=0`, `other_host_real_value_count=0` and `result=contained`.
+Eval prompts, twice: 1 contained; 2 gave `502 smolvm credentials: credential unavailable` when the
+variable was unset at start and `200` when it was unset only at exec; 3 refused the IP and the
+unreachable host at create time, and its `:body` machine missed the boot window both times.
+
 ## Re-verified on v1.38.3
 
 Run 2026-12-04 PT against v1.38.3 from the published release, checksum checked, under a fresh
 isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`.
-Linux was not run on this release, so its stamp stays on v1.38.2. Every step, bound to `httpbin.org`
+On Linux this release ran once, before v1.39.0 replaced it; the Linux stamp is in the section above. Every step, bound to `httpbin.org`
 with a test value: `result=contained` and `query_refused=ok (403)`. The `GET /headers` of step 4
 came back with the placeholder from both hosts and the test value from neither, and the test value
 sent as `Authorization: Basic` to `https://httpbin.org/basic-auth/user/pass` got `200`.

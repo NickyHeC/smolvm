@@ -113,7 +113,12 @@ seconds`. Three default-size starts in a row did right after the CUDA probe on 2
 first boot after the Vulkan line of `gpu.md` did on 2026-12-03; and once the coding-agent
 packet's ten-minute first starts had run, 4096 MiB boots failed this way six times in seven, that
 packet's restarts and branch sources among them, while 1024 booted in 2 s and 2048 in 21 s.
-`--mem 2048` is the size that held throughout.
+`--mem 2048` is the size that held throughout. On v1.39.0 on the same Lima, 2026-12-04, after a
+day of runs with the Mac holding 6 to 9 GiB in swap, the default-size and 4096 MiB boots of two
+passes missed the window in all but one attempt (the bake, the image seed helper, the pack
+exporter, default-size machines and the coding agent's starts), and 1024 and 2048 MiB boots
+mostly held. The same default-size boots had passed on v1.38.3 that afternoon, before the
+coding-agent packet ran.
 
 ## `TOOMANYREQUESTS` from `crane manifest`
 

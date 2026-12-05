@@ -5,7 +5,7 @@ description: Installs smolvm from a published release and proves the host can ac
 
 # Installing smolvm and proving it works
 
-Verified on **smolvm v1.38.3** on macOS arm64, 2026-12-04, on **v1.38.2** on Linux aarch64, 2026-12-02, and on **v1.34.0** on Linux x86_64, 2026-11-09. Done means `smolvm --version` prints the release version **and** a throwaway VM has run
+Verified on **smolvm v1.38.3** on macOS arm64, 2026-12-04, on **v1.39.0** on Linux aarch64, 2026-12-04, and on **v1.34.0** on Linux x86_64, 2026-11-09. Done means `smolvm --version` prints the release version **and** a throwaway VM has run
 one command and exited. A version number alone proves nothing: on every
 platform here there is at least one way for the install to succeed and every VM start to fail.
 
@@ -137,7 +137,7 @@ included, so read the plain report first.
 
 - **macOS arm64**: verified on v1.38.3 and v1.38.2. The path-length rule in `references/traps.md`
   applies before v1.35.4, and to a named network (`--network`) on every release.
-- **Linux aarch64**: verified on v1.38.2 and v1.18.2, and run once on v1.22.2 and on v1.34.0. **Linux x86_64**: verified on
+- **Linux aarch64**: verified on v1.39.0, v1.38.2 and v1.18.2, and run once on v1.22.2 and on v1.34.0. **Linux x86_64**: verified on
   v1.34.0, twice, on an NVIDIA A10 cloud host. The `kvm` group check applies to every
   fresh host.
 - **Intel Mac**: the installer accepts macOS 11 or later on Intel and then stops at the download,
@@ -197,11 +197,22 @@ second time `Library/Caches/smolvm-pack` too, and printed `success: smolvm has b
 On v1.38.3, 2026-12-04, twice: `success: smolvm has been uninstalled`, and `find` listed
 `.local/state/smolvm-skills` and `Library/Caches/smolvm-image-archives` both times.
 
+## Re-verified on v1.39.0, Linux aarch64
+
+Run 2026-12-04 PT against v1.39.0 from the published release, checksum checked, on Lima
+`linux-kvm` (Ubuntu 24.04 aarch64, 11 GiB, nested on a 16 GiB M4 Mac), twice, each pass from a
+fresh isolated `HOME`; Linux only. Both passes: `result=not_installed`, the installer printed `Installing version: 1.39.0` and
+`Checksum verified`, then `result=ready`, `guest_kernel=Linux 6.18.60`, `result=boot_ok` and a
+clean cleanup. The preflight says `version_status=newer` because its `VERIFIED_VERSION` is still
+1.38.3. The readiness trap in `references/traps.md` has what failed elsewhere that evening.
+Eval prompts 1 and 3, twice: `result=boot_ok`, the throwaway install under its own `HOME`, and the
+uninstall.
+
 ## Re-verified on v1.38.3
 
 Run 2026-12-04 PT against v1.38.3 from the published release, checksum checked, under a fresh
 isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`.
-Linux was not run on this release, so its stamp stays on v1.38.2. `result=not_installed`, the
+On Linux this release ran once, before v1.39.0 replaced it; the Linux stamp is in the section above. `result=not_installed`, the
 installer printed `Installing version: 1.38.3` and `Checksum verified`, then `result=ready`,
 `guest_kernel=Linux 6.18.60`, `result=boot_ok` and a clean cleanup. Under a `HOME` that puts the
 socket path at 207 bytes the preflight said `socket_path_status=aliased` and `result=ready`, and a

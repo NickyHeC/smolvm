@@ -5,7 +5,7 @@ description: "Drives smolvm programmatically over its local HTTP API (smolvm ser
 
 # Driving smolvm over HTTP
 
-Verified on **smolvm v1.38.3** on macOS arm64, 2026-12-04, on **v1.38.2** on Linux aarch64, 2026-12-02, and on **v1.34.0** on Linux x86_64, 2026-11-09. Done means a machine went through
+Verified on **smolvm v1.38.3** on macOS arm64, 2026-12-04, on **v1.39.0** on Linux aarch64, 2026-12-04, and on **v1.34.0** on Linux x86_64, 2026-11-09. Done means a machine went through
 its whole lifecycle over HTTP and `GET /api/v1/machines/<name>` answers `NOT_FOUND` at the end.
 
 Two rules run through everything here, and both are the same shape: **a 200 is not a result.**
@@ -231,11 +231,22 @@ column 62` after a longer list of fields, and no machine was created.
 
 On v1.38.3, 2026-12-04, twice: the same, still `column 62`.
 
+## Re-verified on v1.39.0, Linux aarch64
+
+Run 2026-12-04 PT against v1.39.0 from the published release, checksum checked, on Lima
+`linux-kvm` (Ubuntu 24.04 aarch64, 11 GiB, nested on a 16 GiB M4 Mac), twice, each pass from a
+fresh isolated `HOME`; Linux only. Every step, both passes: `result=serving`, 62 paths in the OpenAPI spec,
+`failing_exec_exit_code=ok (3)`, `machine_gone=ok (NOT_FOUND)` and `result=lifecycle_ok` over the
+Unix socket and over loopback TCP, and `0.0.0.0` refused without authentication.
+Eval prompts 1 and 3, twice: `result=lifecycle_ok`, the misnamed `memory` refused with the field
+list, and `NOT_FOUND` for a missing machine. Eval prompt 2's machines, started over HTTP at the
+default size, missed the boot window in every round of both passes.
+
 ## Re-verified on v1.38.3
 
 Run 2026-12-04 PT against v1.38.3 from the published release, checksum checked, under a fresh
 isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`.
-Linux was not run on this release, so its stamp stays on v1.38.2. Every step, over the Unix socket
+On Linux this release ran once, before v1.39.0 replaced it; the Linux stamp is in the section above. Every step, over the Unix socket
 and over TCP: `result=lifecycle_ok`; `serve openapi` wrote 62 paths. `serve start --listen
 0.0.0.0:<port>` without TLS was refused with the message naming `SMOLVM_SERVE_TLS_CERT`,
 `SMOLVM_SERVE_TLS_KEY`, `SMOLVM_SERVE_TLS_CLIENT_CA` and `--insecure-no-auth`.

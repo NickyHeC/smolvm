@@ -308,11 +308,24 @@ On v1.38.2, 2026-12-03: `offline_shape=available` and `result=ready`.
 
 On v1.38.3, 2026-12-04, twice: the same.
 
+## Re-verified on v1.39.0, Linux aarch64
+
+Run 2026-12-04 PT against v1.39.0 from the published release, checksum checked, on Lima
+`linux-kvm` (Ubuntu 24.04 aarch64, 11 GiB, nested on a 16 GiB M4 Mac), twice, each pass from a
+fresh isolated `HOME`; Linux only. **Partly.** The network-on route held (`result=isolation_held`), `--allow-host example.com`
+reached it and not `example.org`, and the cancel left `result=clean`, both passes. The bake, and
+with it the offline route, the hand shell and the persistent no-network machine, failed in both
+passes with `no boot progress for 30 seconds`: each boots at the default memory, 5464 MiB here,
+on a host already short of memory (the readiness trap in `install/references/traps.md`), while
+the bake's own control boot at 2048 MiB succeeded. The Linux stamp stays on v1.38.2.
+Eval prompts, twice: 2 (the cancelled hung job) left `result=clean` and 3 said `result=ready`; 1
+failed at the bake as above.
+
 ## Re-verified on v1.38.3
 
 Run 2026-12-04 PT against v1.38.3 from the published release, checksum checked, under a fresh
 isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`.
-Linux was not run on this release, so its stamp stays on v1.38.2. Both passes:
+On Linux this release ran once, before v1.39.0 replaced it; the Linux runs are in the section above. Both passes:
 `offline_shape=available`, `baked in 4s` (5 s in the first pass), `used_host_cache=yes`,
 `inside_network=ok (blocked)`, `artifact=ok (42)`, `repo_unchanged=ok`, `result=isolation_held`; the
 network-on route with `inside_network=ok (REACHED)`; `--allow-host example.com` reached it and not

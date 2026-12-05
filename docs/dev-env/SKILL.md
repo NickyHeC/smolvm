@@ -5,7 +5,7 @@ description: Keeps a persistent smolvm machine with its dependencies already ins
 
 # A persistent dev machine
 
-Verified on **smolvm v1.38.3** on macOS arm64, 2026-12-04, on **v1.38.2** on Linux aarch64, 2026-12-02, and on **v1.34.0** on Linux x86_64, 2026-11-09. Done means a second `start` is fast, skips provisioning, and the packages installed in
+Verified on **smolvm v1.38.3** on macOS arm64, 2026-12-04, on **v1.39.0** on Linux aarch64, 2026-12-04, and on **v1.34.0** on Linux x86_64, 2026-11-09. Done means a second `start` is fast, skips provisioning, and the packages installed in
 the first session are still there.
 
 The whole use case turns on one fact: **`init` runs once, not on every start**, as
@@ -253,11 +253,18 @@ once, was 0 of 20 fresh and after a restart. The long-lived workload stays the r
 On v1.38.3, 2026-12-04, twice from fresh `HOME`s: 0 of 20 fresh and 0 of 20 after a restart, with
 and without a workload command.
 
+## Re-verified on v1.39.0, Linux aarch64
+
+Run 2026-12-04 PT against v1.39.0 from the published release, checksum checked, on Lima
+`linux-kvm` (Ubuntu 24.04 aarch64, 11 GiB, nested on a 16 GiB M4 Mac), twice, each pass from a
+fresh isolated `HOME`; Linux only. Every step, with the Smolfile as shipped, both passes: `result=up`, `init_ran_once=ok (yes)`,
+`package_version=ok (2.34.2)`, `tmp_file=ok (WIPED)` and `result=persistent`.
+
 ## Re-verified on v1.38.3
 
 Run 2026-12-04 PT against v1.38.3 from the published release, checksum checked, under a fresh
 isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`.
-Linux was not run on this release, so its stamp stays on v1.38.2. Every step, with the Smolfile as
+On Linux this release ran once, before v1.39.0 replaced it; the Linux stamp is in the section above. Every step, with the Smolfile as
 shipped: `result=up`, `init_ran_once=ok (yes)`, `package_version=ok (2.34.2)`, `tmp_file=ok (WIPED)`
 and `result=persistent`.
 

@@ -10,7 +10,7 @@ Verified on **smolvm v1.38.3** against an **NVIDIA A10** (driver 580.105.08, Lin
 32.0.15.6626, Windows x86_64), 2026-12-02. Done means a program in the VM opens the device, creates a context, and moves
 data to and from it.
 This version's scripts ran on the A10 on v1.38.3 on 2026-12-04, and its preflight and cleanup
-scripts on Linux aarch64 on v1.38.2 on 2026-12-02, and on v1.22.2 on 2026-10-03.
+scripts on Linux aarch64 on v1.39.0 on 2026-12-04, and on v1.22.2 on 2026-10-03.
 
 > **The GPU path was last run end to end on Linux x86_64 on v1.38.3**, on an A10, 2026-12-04: the
 > preflight, the probe against two glibc images, the guest's absences and the cleanup, which are
@@ -19,7 +19,7 @@ scripts on Linux aarch64 on v1.38.2 on 2026-12-02, and on v1.22.2 on 2026-10-03.
 > 16777216 elements; at `--mem 8192` the probe hung in 2 of 3 runs there, so the Windows line uses
 > 6144; see `references/windows.md`. The macOS
 > arm64 and Linux aarch64 hosts have no NVIDIA hardware, so what runs there is the no-GPU answer,
-> on v1.38.3 on macOS and v1.38.2 on Linux: the preflight reports `gpu_present=no` without
+> on v1.38.3 on macOS and v1.39.0 on Linux: the preflight reports `gpu_present=no` without
 > starting anything. On macOS
 > `--cuda` reaches a CPU emulation device, which the probe names rather than passing; on Linux
 > aarch64 that was last seen on v1.18.2, and on v1.38.2 the probe's 8192 MiB guest did not boot
@@ -159,7 +159,8 @@ Full detail in `references/traps.md`.
 - **Linux aarch64**: no NVIDIA hardware on the host tested. The preflight and the probe
   against the CPU emulation device were run on v1.18.2. On v1.22.2 the probe timed out on that
   host's memory before reaching the device, and on v1.38.2 its 8192 MiB guest did not boot there,
-  while the preflight said `gpu_present=no`.
+  while the preflight said `gpu_present=no`. On v1.39.0 the guest missed the boot window in one pass
+  and booted in the other, where the probe had not returned after 20 minutes and was stopped.
 - **Multi-GPU, branches of a `--cuda` machine, machines restored from its checkpoint, and a
   training or inference workload**: not run anywhere.
 
@@ -267,6 +268,19 @@ note=libcuda.so.1 is not in this host's loader cache; --cuda loads it on the hos
 result=blocked
 ```
 
+## Re-verified on v1.39.0, Linux aarch64, the no-GPU path
+
+Run 2026-12-04 PT against v1.39.0 from the published release, checksum checked, on Lima
+`linux-kvm` (Ubuntu 24.04 aarch64, 11 GiB, nested on a 16 GiB M4 Mac), twice, each pass from a
+fresh isolated `HOME`. Both passes: the preflight said `gpu_present=no` and `result=blocked`, and
+the Vulkan line in `docs/gpu.md` printed `Virtio-GPU Venus (llvmpipe (LLVM 20.1.2, 128 bits))`.
+The probe's 8192 MiB guest missed the boot window in the first pass. In the second it booted, its
+`agent-startup-error.log` said `CPU-emulation fallback active`, and `cuda-probe.py` had not
+returned after 20 minutes, so the run was stopped: `device_kind=none`, `result=FAILED`.
+Eval prompts 2 and 3, twice: the guest held the compatibility libraries in `/opt/smolvm-cuda`, no
+`/dev/nvidia*` and no `nvidia-smi`, and the preflight blocked. Eval prompt 1's probe missed the boot
+window in both group runs.
+
 ## Re-verified on v1.38.3
 
 On the GPU path, run 2026-12-04 PT against v1.38.3 from the published release, checksum checked, on
@@ -282,7 +296,8 @@ On the no-GPU path, run the same day against the same release under a fresh isol
 macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`: the preflight said
 `gpu_present=no` and `result=blocked`, and the probe reached the emulation device,
 `device_kind=cpu_emulation` and `result=cpu_emulation_not_gpu`. The Vulkan line in `docs/gpu.md`
-printed `Virtio-GPU Venus (Apple M4)`. Linux aarch64 was not run on this release.
+printed `Virtio-GPU Venus (Apple M4)`. Linux aarch64 ran once on this release, before v1.39.0
+replaced it; its runs are in the section above.
 
 ## Re-verified on v1.38.2, the no-GPU path
 
