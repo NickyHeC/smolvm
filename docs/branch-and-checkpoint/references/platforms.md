@@ -2,11 +2,11 @@
 
 | | macOS arm64 | Linux aarch64 | Linux x86_64 | Windows x86_64 |
 |---|---|---|---|---|
-| run here | every step, v1.23.0 | every step, v1.18.2, and once on v1.22.2; a Mac checkpoint restored on v1.23.0 | not run | by hand, v1.38.2, v1.34.0 and v1.22.2 |
-| `checkpoint` file without `--branchable` | works from v1.20.0, refused before | works | worked on v1.14.2 | with `--net`, works on v1.38.2; without it, fails (`active virtio-fs DAX mappings`); fails v1.28.1 to v1.34.0 (`os error 1784`) |
-| `pause` without `--branchable` | works from v1.20.0, refused before | works | not run | with `--net`, works on v1.38.2 but hung in 2 of 7 (#2468); without it, fails as the checkpoint; worked on v1.22.2 |
+| run here | every step, v1.23.0 | every step, v1.18.2, and once on v1.22.2; a Mac checkpoint restored on v1.23.0 | not run | by hand, v1.38.3, v1.38.2, v1.34.0 and v1.22.2 |
+| `checkpoint` file without `--branchable` | works from v1.20.0, refused before | works | worked on v1.14.2 | with `--net`, 3 of 8 on v1.38.3 (`os error 10060` or a hang otherwise), works on v1.38.2; without it, fails (`active virtio-fs DAX mappings`); fails v1.28.1 to v1.34.0 (`os error 1784`) |
+| `pause` without `--branchable` | works from v1.20.0, refused before | works | not run | with `--net`, works on v1.38.3, 6 of 6, and on v1.38.2 but hung in 2 of 7 (#2468); without it, fails as the checkpoint; worked on v1.22.2 |
 | `checkpoint --store` | works; needs `--branchable` before v1.24.0 | works (refused on v1.16.1) | not run | refused |
-| branching | from a running source | from a running source (`frozen` on v1.16.1) | `running` on v1.14.2 | fails on v1.38.0 and v1.38.2 (`create snapshot dir ... os error 3`); through v1.34.0 every branch needed `--freeze-source` and the source stayed `frozen` |
+| branching | from a running source | from a running source (`frozen` on v1.16.1) | `running` on v1.14.2 | fails on v1.38.0 to v1.38.3 (`create snapshot dir ... os error 3`), fixed after v1.38.3 by #2545; through v1.34.0 every branch needed `--freeze-source` and the source stayed `frozen` |
 | restored disks | `.raw` files, copy-on-write on APFS; `_restore-checkpoints` from v1.22.0, `_restore-base` before | `qcow2` layers over `.smolcheckpoint-*.raw` | not run | not measured |
 
 ## macOS arm64
@@ -33,6 +33,35 @@ Not run after v1.14.2. A run on v1.14.2 on an A10 host checkpointed an ordinary 
 branch source running.
 
 ## Windows x86_64
+
+Run by hand on 2026-12-04 on v1.38.3, the same host, twice, with six more checkpoint tries in
+each run. **A branch still cannot be made**: `machine branch --freeze-source` failed with the same
+`os error 3`, 4 times of 4, and `src/agent/fork.rs` and `src/nofollow.rs` are the same at v1.38.3.
+#2545, merged on 2026-12-04 after v1.38.3, makes the Windows `pin_dir` report a missing directory
+as the Unix one does; no release carries it yet. `branch` without `--freeze-source` and `--store`
+were refused with the messages below. The rest:
+
+- **A checkpoint of a machine started with `--net` and without `--branchable` wrote its file 3
+  times in 8**, where v1.38.2 wrote it 3 of 3. Twice it failed after 30 s with `os error 10060`
+  (`A connection attempt failed because the connected party did not properly respond ...`), twice
+  it was still running at a 180 s cap, and once, straight after the start, it answered `machine
+  '...' must be running`. Each file it did write was 61 to 63 MiB, in 18.5 to 23 s with a 0.7 s
+  source pause. Run again the same day on the same host, v1.38.2 wrote all six of the same tries,
+  three without `--branchable` and three with, and each restored, so the failures look new in
+  v1.38.3.
+- **With `--branchable`, 6 of 8**: 61 to 65 MiB in 19.5 to 30 s with a 0.9 to 1.3 s source pause;
+  one failed after 30 s with `os error 10060` and one was still running at 180 s. Every file
+  either mode wrote restored with `machine create --from`, started and read the source's RAM token
+  and `SETUP_DONE`, 9 of 9.
+- **`pause` of a machine started with `--net` and without `--branchable` worked 6 of 6**, in 20 to
+  34 s, and `resume` in 9 to 17 s brought the RAM counter on. #2468 is still open.
+- **Without `--net`**, `checkpoint` and `pause` both still fail in under a second with the DAX
+  error, and the machine keeps running.
+- A pause of a restored machine took 31 and 22 s; `machine start` on it answered `machine has
+  saved execution; use resume`, and `resume` brought the counter on.
+
+So on v1.38.3 take a checkpoint from a machine started with `--net` and `--branchable`, and check
+that the file exists before relying on it.
 
 Run by hand on 2026-12-02 on v1.38.2, Windows 11 Home build 10.0.26300 UBR 9974, three passes,
 PowerShell driving the CLI through `Start-Process`. **A branch cannot be made there.** `machine
