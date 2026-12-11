@@ -2342,7 +2342,7 @@ fn start_vm_named_locked(
             r.pid_start_time = pid_start_time;
             r.engine_build = Some(smolvm::ENGINE_BUILD.to_string());
         }) {
-            tracing::warn!(error = %e, vm = %name, "failed to persist running state");
+            tracing::warn!(error = %e, machine = %name, "failed to persist running state");
         }
     }
 
@@ -4449,7 +4449,7 @@ pub fn cleanup_orphaned_ephemeral_vms_bounded(limit: usize) {
     };
     let now = smolvm::util::current_timestamp();
     for name in orphaned_ephemeral_names(&vms, smolvm::process::is_alive, now, limit) {
-        tracing::debug!(name = %name, "cleaning up orphaned ephemeral VM");
+        tracing::debug!(machine = %name, "cleaning up orphaned ephemeral VM");
         let _ = db.remove_vm(name);
         let dir = smolvm::agent::vm_data_dir(name);
         if dir.exists() {

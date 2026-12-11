@@ -702,7 +702,7 @@ impl ForkPoolController {
         if stale_checkpoint {
             // Forget the checkpoint so the next fill takes a fresh one from the
             // golden instead of failing on the same stale memory forever.
-            tracing::warn!(pool = %pool.name, golden = %pool.golden, "retained fork checkpoint is stale; discarding it");
+            tracing::warn!(pool = %pool.name, source = %pool.golden, "retained fork checkpoint is stale; discarding it");
             retained_snapshots.lock().remove(&pool.golden);
             let db = state.db().clone();
             let golden = pool.golden.clone();

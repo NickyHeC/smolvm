@@ -327,7 +327,7 @@ impl SmolvmConfig {
     pub fn remove_vm(&mut self, id: &str) -> Option<VmRecord> {
         // Remove from database (ignore errors, just log)
         if let Err(e) = self.db.remove_vm(id) {
-            tracing::warn!(error = %e, vm = %id, "failed to remove VM from database");
+            tracing::warn!(error = %e, machine = %id, "failed to remove VM from database");
         }
         self.vms.remove(id)
     }

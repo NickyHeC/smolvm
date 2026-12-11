@@ -816,7 +816,7 @@ impl PackCreateCmd {
             if self.oci_platform.is_some() {
                 warn!("--oci-platform is ignored with --from-vm (VM snapshot is arch-fixed)");
             }
-            info!(vm = %vm_name, output = %self.output.display(), "packing from VM");
+            info!(machine = %vm_name, output = %self.output.display(), "packing from VM");
             return self.pack_from_vm(vm_name);
         }
 

@@ -2772,7 +2772,7 @@ impl Drop for ForkLineageMemoryReservation {
                 )
             })();
             if let Err(error) = result {
-                tracing::warn!(golden = %self.golden, %error, "retaining checkpoint memory allowance until ownership can be reconciled");
+                tracing::warn!(source = %self.golden, %error, "retaining checkpoint memory allowance until ownership can be reconciled");
             }
             return;
         }
@@ -2790,7 +2790,7 @@ impl Drop for ForkLineageMemoryReservation {
         if let Err(error) = result {
             // A stale high ceiling is safer than lowering below live charged
             // memory. The next branch or child-GC pass reconciles it again.
-            tracing::warn!(golden = %self.golden, %error, "could not reconcile live-branch lineage cgroup");
+            tracing::warn!(source = %self.golden, %error, "could not reconcile live-branch lineage cgroup");
         }
     }
 }

@@ -142,17 +142,17 @@ impl Drop for CreationOwner {
         // A stale capability must never remove a replacement's files. New
         // creators cannot acquire this name until cleanup and release finish.
         if let Err(error) = self.db.check_creation_owner(&self.name, &self.token) {
-            tracing::warn!(name = %self.name, %error, "preserving files after loss of creation ownership");
+            tracing::warn!(machine = %self.name, %error, "preserving files after loss of creation ownership");
             return;
         }
         if let Err(error) = self.cleanup_files() {
-            tracing::warn!(name = %self.name, %error, "could not clean unfinished creation data");
+            tracing::warn!(machine = %self.name, %error, "could not clean unfinished creation data");
         }
         if let Err(error) = self
             .db
             .release_vm_create_reservation(&self.name, &self.token)
         {
-            tracing::warn!(name = %self.name, %error, "could not release creation ownership");
+            tracing::warn!(machine = %self.name, %error, "could not release creation ownership");
         }
     }
 }
