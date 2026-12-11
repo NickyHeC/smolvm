@@ -161,11 +161,6 @@ fn has_frozen_fork_state_in(
 /// This is the shared teardown used by both the CLI (`machine start
 /// | stop | delete --stop`) and the HTTP API (`POST /machines/X/start`)
 /// so all surfaces recover from the Unreachable state the same way.
-pub fn recover_unreachable_machine(record: &VmRecord) -> crate::Result<()> {
-    let db = SmolvmDb::open()?;
-    recover_unreachable_machine_in_db(record, &db)
-}
-
 pub(crate) fn recover_unreachable_machine_in_db(
     record: &VmRecord,
     db: &SmolvmDb,
@@ -288,8 +283,6 @@ pub fn recover_if_unreachable(name: &str) -> crate::Result<bool> {
     // Only a genuine zombie resolves to `Unreachable`. A frozen fork base
     // resolves to `Frozen` (see `resolve_state`) and is left alone here —
     // reaping it would kill the CoW backing out from under live clones.
-    // A force-delete that genuinely wants to break the chain calls
-    // `recover_unreachable_machine` directly, bypassing this path.
     if resolve_state(name, &record) != RecordState::Unreachable {
         return Ok(false);
     }
