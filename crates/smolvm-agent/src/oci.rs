@@ -1107,8 +1107,6 @@ pub fn generate_container_id() -> String {
 }
 
 /// Default Linux capabilities for root containers.
-// Retained as the fallback for a future opt-in unprivileged mode (`--unprivileged`).
-#[allow(dead_code)]
 fn default_capabilities() -> Vec<String> {
     vec![
         "CAP_CHOWN".to_string(),
