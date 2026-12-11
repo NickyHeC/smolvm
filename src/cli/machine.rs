@@ -6118,10 +6118,10 @@ pub struct CreateCmd {
     #[arg(long = "smolfile", visible_short_alias = 's', value_name = "PATH")]
     pub smolfile: Option<PathBuf>,
 
-    /// Create from a `.smolmachine` pack or restore a `.smolcheckpoint`. The
-    /// artifact supplies the defaults (a pack) or fixed state (a live
-    /// checkpoint); flags and a Smolfile override the defaults, and a setting
-    /// a checkpoint fixes is refused by name.
+    /// Create from a `.smolmachine` pack or restore a `.checkpoint` (or the
+    /// earlier `.smolcheckpoint`). The artifact supplies the defaults (a pack)
+    /// or fixed state (a live checkpoint); flags and a Smolfile override the
+    /// defaults, and a setting a checkpoint fixes is refused by name.
     #[arg(long, value_name = "PATH", conflicts_with = "image")]
     pub from: Option<PathBuf>,
 

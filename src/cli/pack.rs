@@ -366,7 +366,7 @@ impl RestoreCacheArgs {
 /// Prewarm the bounded checkpoint cache without reserving a machine or ports.
 #[derive(Args, Debug)]
 pub struct WarmCheckpointCmd {
-    /// Incremental .smolcheckpoint directory to prepare
+    /// Incremental .checkpoint directory to prepare (or the earlier .smolcheckpoint)
     #[arg(long = "from")]
     pub checkpoint: PathBuf,
 
