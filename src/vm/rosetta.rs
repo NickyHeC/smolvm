@@ -74,13 +74,6 @@ pub fn runtime_path() -> Option<&'static str> {
     platform::rosetta().runtime_path()
 }
 
-/// Guest init script snippet for enabling Rosetta.
-///
-/// This should be included in the guest's init process when Rosetta is enabled.
-pub fn init_script() -> &'static str {
-    BINFMT_REGISTER_CMD
-}
-
 /// Platform strings that require Rosetta on ARM Macs.
 pub fn needs_rosetta(platform_str: &str) -> bool {
     platform::rosetta().needs_rosetta(platform_str)

@@ -105,12 +105,6 @@ pub enum ExitReason {
         /// Details about the crash.
         details: String,
     },
-
-    /// Protocol/communication error.
-    ProtocolError {
-        /// Details about the error.
-        details: String,
-    },
 }
 
 impl ExitReason {
@@ -123,7 +117,6 @@ impl ExitReason {
             ExitReason::OomKilled => 137, // 128 + SIGKILL(9)
             ExitReason::DiskFull => 200,  // Per DESIGN.md
             ExitReason::VmCrash { .. } => 1,
-            ExitReason::ProtocolError { .. } => 1,
         }
     }
 
@@ -148,13 +141,6 @@ impl ExitReason {
             details: details.into(),
         }
     }
-
-    /// Create a protocol error reason with details.
-    pub fn protocol_error(details: impl Into<String>) -> Self {
-        Self::ProtocolError {
-            details: details.into(),
-        }
-    }
 }
 
 impl std::fmt::Display for ExitReason {
@@ -166,7 +152,6 @@ impl std::fmt::Display for ExitReason {
             ExitReason::OomKilled => write!(f, "out of memory"),
             ExitReason::DiskFull => write!(f, "disk full"),
             ExitReason::VmCrash { details } => write!(f, "vm crash: {}", details),
-            ExitReason::ProtocolError { details } => write!(f, "protocol error: {}", details),
         }
     }
 }

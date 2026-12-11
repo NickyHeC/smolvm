@@ -15,12 +15,6 @@ use std::path::Path;
 /// On macOS, virtiofs devices must be explicitly mounted by the guest
 /// using a wrapper script. On Linux, the kernel auto-mounts them.
 pub trait VmExecutor: Send + Sync {
-    /// Whether this platform requires explicit virtiofs mount commands.
-    ///
-    /// Returns `true` on macOS where virtiofs devices need manual mounting,
-    /// `false` on Linux where the kernel handles it automatically.
-    fn requires_mount_wrapper(&self) -> bool;
-
     /// Build the execution command, optionally wrapping with mount script.
     ///
     /// # Arguments
@@ -45,21 +39,10 @@ pub trait VmExecutor: Send + Sync {
         rosetta: bool,
     ) -> Result<(CString, Vec<*const libc::c_char>, Vec<CString>)>;
 
-    /// Get platform-specific paths for finding system tools.
-    ///
-    /// Returns paths where tools like `mkfs.ext4` might be found.
-    /// On macOS this includes Homebrew paths, on Linux standard system paths.
-    fn tool_search_paths(&self) -> &'static [&'static str];
-
     /// Get the dynamic library extension for this platform.
     ///
     /// Returns "dylib" on macOS, "so" on Linux.
     fn dylib_extension(&self) -> &'static str;
-
-    /// Get common library search paths for this platform.
-    ///
-    /// Used for finding libraries like libkrun at runtime.
-    fn library_search_paths(&self) -> &'static [&'static str];
 }
 
 /// Trait for Rosetta 2 support detection and configuration.
