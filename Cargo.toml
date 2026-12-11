@@ -104,8 +104,7 @@ imago = { version = "0.2.3", features = ["sync-wrappers"] }
 tokio = { version = "1.54", features = ["full"] }
 axum = { version = "0.8", features = ["macros", "ws"] }
 # mTLS for the fleet serve API (control↔node). axum-server's rustls acceptor
-# does the TLS handshake + client-cert verification; rustls-pemfile parses the
-# CA/cert/key PEMs handed to us at enrollment.
+# does the TLS handshake + client-cert verification.
 axum-server = { version = "0.7", features = ["tls-rustls"] }
 # Wraps a response body so serve counts a request until it has been sent.
 http-body = "1"
@@ -113,7 +112,6 @@ http-body = "1"
 hyper = { version = "1", features = ["server", "client", "http1"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
 rustls = { version = "0.23.45", default-features = false, features = ["ring"] }
-rustls-pemfile = "2"
 rustls-pki-types = "1"
 # Reads the subject CN of a verified mTLS client certificate so serve can
 # restrict which client identity may use the full API.
@@ -178,11 +176,9 @@ windows-sys = { version = "0.60", features = [
 ] }
 
 [dev-dependencies]
-tempfile = "3"
 rcgen = { version = "0.13", default-features = false, features = ["ring", "pem"] }
 # WebSocket client for the interactive exec tests (already locked through axum).
 tokio-tungstenite = "0.29"
-smolvm-protocol = { path = "crates/smolvm-protocol", version = "1.40.12" }
 tower = { version = "0.5", features = ["util"] }
 wiremock = "0.6"
 

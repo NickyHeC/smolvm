@@ -4198,7 +4198,6 @@ dependencies = [
  "rusqlite",
  "russh",
  "rustls",
- "rustls-pemfile",
  "rustls-pki-types",
  "same-file",
  "seccompiler",
@@ -4247,7 +4246,6 @@ name = "smolvm-agent"
 version = "1.40.12"
 dependencies = [
  "flate2",
- "lazy_static",
  "libc",
  "nix 0.27.1",
  "parking_lot",
