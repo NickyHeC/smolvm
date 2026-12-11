@@ -4,9 +4,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 // Re-export retry utilities from the protocol crate for convenience.
 // This provides a single source of truth for retry logic across the codebase.
-pub use smolvm_protocol::retry::{
-    is_transient_io_error, is_transient_network_error, retry_with_backoff, RetryConfig,
-};
+pub use smolvm_protocol::retry::{is_transient_network_error, retry_with_backoff, RetryConfig};
 
 /// Workload marker set when smolvm's best-effort CUDA graph policy is enabled.
 pub const CUDA_AUTO_GRAPH_ENV: &str = "SMOLVM_CUDA_AUTO_GRAPH";
