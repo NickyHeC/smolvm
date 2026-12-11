@@ -838,7 +838,7 @@ pub enum AgentRequest {
     /// Export a layer as a tar archive.
     ///
     /// Used by `smolvm pack` to extract OCI layers for packaging.
-    /// The agent streams the layer tar data back via LayerData responses.
+    /// The agent streams the layer tar data back as `DataChunk` responses.
     ExportLayer {
         /// Image digest (sha256:...).
         image_digest: String,

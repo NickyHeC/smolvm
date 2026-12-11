@@ -1641,10 +1641,8 @@ impl PackCreateCmd {
         ))
     }
 
-    /// Export a layer from the agent.
-    ///
-    /// The agent streams the layer as a sequence of `LayerData` chunks.
-    /// Export a layer from the agent, streaming chunks directly to a file on disk.
+    /// Export a layer from the agent, streaming its `DataChunk`s directly to a
+    /// file on disk.
     ///
     /// No memory buffering — each 16MB chunk is written to disk as it arrives.
     /// This supports layers of any size without hitting host memory limits.

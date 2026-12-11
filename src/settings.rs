@@ -132,12 +132,11 @@ impl SmolSettings {
         Ok(home.join(".config").join("smolvm").join("config.toml"))
     }
 
-    /// Load settings from the config file, migrating from old format if needed.
-    ///
-    /// Returns empty settings if no config file exists. Migrates legacy
-    /// `registries.toml` into the `[images]` section on first load.
     /// Load settings from the config file, then overlay environment overrides
-    /// (`SMOL_CLOUD_TOKEN`). Missing/invalid config falls back to defaults.
+    /// (`SMOL_CLOUD_TOKEN`).
+    ///
+    /// A missing file gives defaults, after migrating a legacy `registries.toml`
+    /// into the `[images]` section; an unreadable or invalid file is an error.
     pub fn load() -> Result<Self> {
         let mut settings = Self::load_from_disk()?;
         settings.apply_env_overrides();

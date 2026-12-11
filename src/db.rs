@@ -79,8 +79,9 @@ fn targets_workspace_tree(target: &str) -> bool {
 /// `busy_timeout`), so a slow write can no longer block reads — the prior
 /// single-`Mutex<Connection>` design serialized EVERY db call, which let a
 /// stalled write park the async reactor and wedge the liveness probes
-/// (see `tests/reactor_wedge.rs`). Sized to comfortably cover the API server's
-/// concurrent handlers without holding a large fan of file descriptors.
+/// (`read_does_not_block_behind_a_stalled_write` pins this). Sized to
+/// comfortably cover the API server's concurrent handlers without holding a
+/// large fan of file descriptors.
 const POOL_MAX_CONNS: usize = 8;
 
 /// A small fixed-capacity pool of SQLite connections to the same database file.
@@ -193,8 +194,9 @@ impl<T, E: std::fmt::Display> DbResultExt<T> for std::result::Result<T, E> {
 /// small pool of separate connections that run concurrently under WAL. A reader
 /// therefore never waits on the writer, so a stalled write can no longer park the
 /// async reactor that serves the liveness probes (the single-`Mutex<Connection>`
-/// failure mode; see `tests/reactor_wedge.rs`). The writer opens eagerly so WAL
-/// and schema initialization finish before read connections can fan out.
+/// failure mode; see `read_does_not_block_behind_a_stalled_write`). The writer
+/// opens eagerly so WAL and schema initialization finish before read
+/// connections can fan out.
 /// Cross-process concurrency is still handled by WAL + busy_timeout.
 #[derive(Clone)]
 pub struct SmolvmDb {
@@ -2610,7 +2612,7 @@ mod tests {
     /// every db call shared one `Mutex<Connection>`, so a write stalled on
     /// SQLite's `busy_timeout` held that mutex and serialized ALL reads behind
     /// it — the serialization that let a stalled write park the async reactor and
-    /// wedge the liveness probes in production (see `tests/reactor_wedge.rs`).
+    /// wedge the liveness probes in production.
     /// With the pool the read uses a different WAL connection and returns at once.
     /// Pre-pool this asserts in ~15s (busy_timeout) and fails; post-pool ~ms.
     #[test]

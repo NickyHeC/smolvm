@@ -3,19 +3,18 @@
 //! Provides raw mode control and I/O multiplexing for bidirectional
 //! communication between local terminal and remote VM.
 //!
-//! The interactive TTY machinery (raw mode, `poll()`-based I/O multiplexing,
-//! SIGWINCH handling, non-blocking stdin) is POSIX-specific. On Windows the
-//! same public API is provided as compile-only stubs: the host control plane
-//! builds, but interactive exec sessions are not wired up there. See the
-//! `windows_stub` module below.
+//! The interactive TTY machinery (raw mode, I/O multiplexing, resize
+//! handling, non-blocking stdin) is per platform behind one public API:
+//! `unix_impl` uses `poll()` and SIGWINCH, and `windows_impl` uses the Win32
+//! console and WinSock.
 
 /// Portable file-descriptor handle used by the interactive poll loop. A real
-/// `RawFd` on Unix; an opaque placeholder on Windows where the poll loop is a
-/// stub.
+/// `RawFd` on Unix; on Windows an `i64` carrying a console `HANDLE` or a
+/// WinSock `SOCKET`.
 #[cfg(unix)]
 pub type Fd = std::os::unix::io::RawFd;
-/// Portable file-descriptor handle (Windows): an opaque placeholder, since the
-/// `poll()`-based interactive loop is a stub there.
+/// Portable file-descriptor handle (Windows): an `i64` carrying a console
+/// `HANDLE` or a WinSock `SOCKET`.
 #[cfg(not(unix))]
 pub type Fd = i64;
 

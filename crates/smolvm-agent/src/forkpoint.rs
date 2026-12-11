@@ -230,9 +230,6 @@ fn parse_helper_args<I: Iterator<Item = std::ffi::OsString>>(
     (preload, command)
 }
 
-/// The child's identity as installed by the host, read from the dotenv form
-/// (`KEY=VALUE`, one per line, values never contain newlines). Absent for a
-/// source or a single branch, which carry no per-child parameters.
 /// The child's identity: the `KEY=VALUE` lines the release marker carries,
 /// delivered in the same atomic rename as the go-ahead. A clone released with
 /// no parameters (a plain single branch) has none.

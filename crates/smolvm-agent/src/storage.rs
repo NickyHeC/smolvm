@@ -7134,7 +7134,7 @@ fn apply_registry_trust(cmd: &mut Command) {
 
 /// Where registry trust comes from, so tests can point it at fixtures.
 struct RegistryTrust<'a> {
-    /// Host-provided roots (`--host-trust`), a complete bundle when present.
+    /// Host-provided roots (`--trust-host-certs`), a complete bundle when present.
     host_bundle: &'a Path,
     /// The credential interceptor's CA, when the machine has credentials.
     credential_ca: &'a Path,

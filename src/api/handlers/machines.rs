@@ -2,25 +2,6 @@
 //!
 //! These handlers manage persistent machines via the shared database,
 //! accessible to both API and CLI commands.
-//!
-//! ## Limitations
-//!
-//! ### Name Length Limit
-//!
-//! Machine name length is bounded by the kernel's `sockaddr_un.sun_path`
-//! limit (104 bytes on macOS, 108 on Linux). The full socket path is:
-//!
-//! ```text
-//! ~/Library/Caches/smolvm/vms/{name}/agent.sock
-//! ```
-//!
-//! Maximum usable name length therefore depends on the user's home directory.
-//! For a typical macOS home (`/Users/<username>/`, ~20 chars), names can be
-//! 50+ characters. The actual socket path is validated at create time via
-//! [`crate::data::validate_socket_path_fits`] so overly-long names are
-//! rejected with a clear error up front.
-//!
-//! Recommended: keep names short and descriptive (e.g., "dev-vm", "test-1").
 
 use axum::{
     body::{Body, Bytes},
@@ -3935,7 +3916,7 @@ pub async fn list_machines(
 ) -> Result<Json<ListMachinesResponse>, ApiError> {
     // Read off the reactor: an inline synchronous `list_vms()` here let a stalled
     // write park the worker pool and wedge the liveness probes (this is the path
-    // the control plane polls every reconcile). See tests/reactor_wedge.rs.
+    // the control plane polls every reconcile).
     let vms = state.list_vm_records().await?;
     // Every running machine is probed, each on the blocking pool and all at
     // once: a guest that answers slowly or not at all costs one bounded probe

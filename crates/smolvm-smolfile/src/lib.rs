@@ -485,7 +485,8 @@ pub struct DevConfig {
 #[derive(Debug, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct HealthConfig {
-    /// Health check command (run via `sh -c`).
+    /// Health check command as argv, run directly; use `["sh", "-c", "..."]`
+    /// for a shell line.
     #[serde(default)]
     pub exec: Vec<String>,
     /// Check interval (e.g., `"10s"`, `"1m"`).

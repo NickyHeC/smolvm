@@ -1280,7 +1280,7 @@ impl ApiState {
     /// (under create/delete churn) park the worker pool and wedge the liveness
     /// probes. The helpers run the I/O on the blocking pool. `db()` itself is for
     /// synchronous contexts (CLI, embedded runtime, inside an existing
-    /// `spawn_blocking`). See `tests/reactor_wedge.rs`.
+    /// `spawn_blocking`).
     pub fn db(&self) -> &SmolvmDb {
         &self.db
     }
