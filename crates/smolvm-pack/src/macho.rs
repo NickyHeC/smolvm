@@ -534,28 +534,6 @@ impl MachoFile {
         None
     }
 
-    /// Find the __LINKEDIT segment
-    pub fn find_linkedit(&self) -> Option<&SegmentCommand64> {
-        for cmd in &self.load_commands {
-            if let ParsedLoadCommand::Segment64 { segment, .. } = cmd {
-                if segment.name() == "__LINKEDIT" {
-                    return Some(segment);
-                }
-            }
-        }
-        None
-    }
-
-    /// Get code signature command if present
-    pub fn code_signature(&self) -> Option<&LinkeditDataCommand> {
-        for cmd in &self.load_commands {
-            if let ParsedLoadCommand::CodeSignature(cs) = cmd {
-                return Some(cs);
-            }
-        }
-        None
-    }
-
     /// Align a value up to the page size boundary (16KB for arm64).
     fn page_align(size: usize) -> usize {
         (size + CS_PAGE_SIZE - 1) & !(CS_PAGE_SIZE - 1)

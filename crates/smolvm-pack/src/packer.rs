@@ -302,11 +302,6 @@ impl Packer {
         self
     }
 
-    /// Get a mutable reference to the manifest.
-    pub fn manifest_mut(&mut self) -> &mut PackManifest {
-        &mut self.manifest
-    }
-
     /// Pack everything into the output file using sidecar format.
     ///
     /// Creates two files:
