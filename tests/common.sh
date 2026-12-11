@@ -322,18 +322,6 @@ wait_vm_ready() {
     return 1
 }
 
-# Extract container ID from output
-extract_container_id() {
-    local output="$1"
-    echo "$output" | grep -oE 'smolvm-[a-f0-9]+' | head -1
-}
-
-# Cleanup container by ID
-cleanup_container() {
-    local container_id="$1"
-    $SMOLVM container rm --container "$container_id" -f 2>/dev/null || true
-}
-
 # Run a command with a timeout (default 60 seconds).
 # Usage: run_with_timeout [timeout_seconds] command [args...]
 # Returns the command's exit code, or 124 if timed out.
@@ -414,29 +402,6 @@ kill_orphan_smolvm_processes() {
     # Wait briefly for processes to die
     if [[ $killed -gt 0 ]]; then
         sleep 1
-    fi
-}
-
-# Check if any smolvm processes are running that might interfere with tests
-check_smolvm_processes() {
-    local procs
-    procs=$(pgrep -f "(smolvm serve|smolvm-bin machine start|smolvm machine start)" 2>/dev/null || true)
-    if [[ -n "$procs" ]]; then
-        return 1  # Processes found
-    fi
-    return 0  # No interfering processes
-}
-
-# Ensure clean test environment - call at start of test suite
-ensure_clean_test_environment() {
-    # First, try to kill any orphan processes
-    kill_orphan_smolvm_processes
-
-    # Verify they're gone
-    if ! check_smolvm_processes; then
-        log_info "Warning: Some smolvm processes are still running after cleanup"
-        log_info "Processes:"
-        ps aux | grep -E "(smolvm serve|smolvm-bin machine|smolvm machine)" | grep -v grep || true
     fi
 }
 
