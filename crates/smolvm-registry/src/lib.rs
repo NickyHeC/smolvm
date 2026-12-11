@@ -11,7 +11,7 @@ pub mod push;
 mod token_store;
 
 pub use cache::{BlobCache, CachedArtifact, PulledRef};
-pub use client::{validate_digest, RegistryClient};
+pub use client::{validate_digest, PlatformManifest, RegistryClient};
 pub use pull::{pull, pull_blob, pull_with_progress, resolve_layer, PullResult};
 pub use push::{push, PushResult};
 

@@ -325,6 +325,16 @@ pub struct RegistryClient {
     last_challenge: Mutex<Option<BearerChallenge>>,
 }
 
+/// The platform manifest a reference resolves to, as [`RegistryClient::select_platform`]
+/// found it.
+pub enum PlatformManifest {
+    /// The reference named a single-platform manifest: its bytes.
+    Manifest(Vec<u8>),
+    /// The reference named an index: the digest of the chosen entry, whose
+    /// bytes a fetch by that digest verifies.
+    IndexEntry(String),
+}
+
 impl RegistryClient {
     /// Create a new client for the given registry base URL.
     pub fn new(base_url: String) -> Self {
@@ -1305,6 +1315,23 @@ impl RegistryClient {
         reference: &str,
         platform: &OciPlatform,
     ) -> Result<(Vec<u8>, String)> {
+        let (selected, reference_digest) = self.select_platform(repo, reference, platform).await?;
+        let bytes = match selected {
+            PlatformManifest::Manifest(bytes) => bytes,
+            PlatformManifest::IndexEntry(digest) => self.get_manifest_raw(repo, &digest).await?.0,
+        };
+        Ok((bytes, reference_digest))
+    }
+
+    /// Fetch the document `reference` names and choose `platform`'s manifest,
+    /// without fetching an index entry: a caller that already holds the
+    /// content of that digest needs no second request.
+    pub async fn select_platform(
+        &self,
+        repo: &str,
+        reference: &str,
+        platform: &OciPlatform,
+    ) -> Result<(PlatformManifest, String)> {
         let (doc_bytes, content_type) = self.get_manifest_raw(repo, reference).await?;
         let reference_digest = format!("sha256:{}", hex::encode(Sha256::digest(&doc_bytes)));
 
@@ -1317,7 +1344,7 @@ impl RegistryClient {
                 })
                 .unwrap_or(false);
         if !is_index {
-            return Ok((doc_bytes, reference_digest));
+            return Ok((PlatformManifest::Manifest(doc_bytes), reference_digest));
         }
 
         let index: OciIndex = serde_json::from_slice(&doc_bytes)?;
@@ -1352,7 +1379,7 @@ impl RegistryClient {
             })?;
         tracing::info!(platform = %want, digest = %entry.digest, "selected index entry");
         Ok((
-            self.get_manifest_raw(repo, &entry.digest).await?.0,
+            PlatformManifest::IndexEntry(entry.digest.clone()),
             reference_digest,
         ))
     }

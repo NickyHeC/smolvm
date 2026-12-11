@@ -235,6 +235,24 @@ async fn resolve_manifest_with_reference_digest(
     auth: &PullAuth,
     oci_platform: Option<&str>,
 ) -> Result<(RegistryClient, String, Vec<u8>, String)> {
+    let (client, repo, selected, reference_digest) =
+        select_manifest(reference, auth, oci_platform).await?;
+    let manifest_bytes = platform_manifest_bytes(&client, &repo, selected, reference).await?;
+    Ok((client, repo, manifest_bytes, reference_digest))
+}
+
+/// The registry client, repo, platform choice and reference digest for
+/// `reference`, from one request: an index entry is chosen but not fetched.
+async fn select_manifest(
+    reference: &str,
+    auth: &PullAuth,
+    oci_platform: Option<&str>,
+) -> Result<(
+    RegistryClient,
+    String,
+    smolvm_registry::PlatformManifest,
+    String,
+)> {
     let reference = &without_pinned_tag(reference);
     let parsed = Reference::parse(reference)
         .map_err(|e| Error::config("image-auth", format!("bad reference: {}", e.reason)))?;
@@ -261,22 +279,44 @@ async fn resolve_manifest_with_reference_digest(
             architecture: smolvm_registry::OciPlatform::current().architecture,
             variant: None,
         });
-    let (manifest_bytes, reference_digest) = client
-        .get_manifest_resolved_with_reference_digest(&repo, &want, &platform)
+    let (selected, reference_digest) = client
+        .select_platform(&repo, &want, &platform)
         .await
         .map_err(|e| Error::agent("image-auth", e.to_string()))?;
+    Ok((client, repo, selected, reference_digest))
+}
+
+/// The bytes of the manifest [`select_manifest`] chose, fetching an index
+/// entry by its digest.
+async fn platform_manifest_bytes(
+    client: &RegistryClient,
+    repo: &str,
+    selected: smolvm_registry::PlatformManifest,
+    reference: &str,
+) -> Result<Vec<u8>> {
+    let manifest_bytes = match selected {
+        smolvm_registry::PlatformManifest::Manifest(bytes) => bytes,
+        smolvm_registry::PlatformManifest::IndexEntry(digest) => {
+            client
+                .get_manifest_raw(repo, &digest)
+                .await
+                .map_err(|e| Error::agent("image-auth", e.to_string()))?
+                .0
+        }
+    };
     // A manifest is a JSON object. Anything else is not from a registry, and
     // must not be hashed into a digest or trusted as one.
     if !matches!(
         serde_json::from_slice::<serde_json::Value>(&manifest_bytes),
         Ok(serde_json::Value::Object(_))
     ) {
+        let host = crate::registry::extract_registry(reference);
         return Err(Error::agent(
             "image-auth",
             format!("{host} did not return an image manifest for {reference}"),
         ));
     }
-    Ok((client, repo, manifest_bytes, reference_digest))
+    Ok(manifest_bytes)
 }
 
 /// A registry image the host fetched: the `local:` reference it boots from and
@@ -322,9 +362,7 @@ async fn fetch_image_archive_with_download_notice(
     oci_platform: Option<&str>,
     on_download: fn(),
 ) -> Result<FetchedImage> {
-    let (client, repo, manifest_bytes) = resolve_manifest(reference, auth, oci_platform)
-        .await
-        .map_err(|error| match &error {
+    let not_found = |error: Error| match &error {
             // Say what the guest's own pull says for a reference that does not
             // exist, so callers tell a typo (never retryable) from a fault.
             Error::Agent { reason, .. }
@@ -339,13 +377,28 @@ async fn fetch_image_archive_with_download_notice(
                 )
             }
             _ => error,
-        })?;
+        };
+    let host = crate::registry::extract_registry(reference);
+    let (client, repo, selected, _) = select_manifest(reference, auth, oci_platform)
+        .await
+        .map_err(not_found)?;
+    // A fetch by digest is verified to hash to it, so an index entry's digest
+    // is already the manifest digest: an archive staged for it needs no
+    // second request.
+    if let smolvm_registry::PlatformManifest::IndexEntry(digest) = &selected {
+        let key = fetched_key(&host, &repo, digest);
+        if let Some(local) = crate::data::image_source::fetched_archive(&key) {
+            return Ok(FetchedImage {
+                local,
+                digest: digest.clone(),
+            });
+        }
+    }
+    let manifest_bytes = platform_manifest_bytes(&client, &repo, selected, reference)
+        .await
+        .map_err(not_found)?;
     let digest = manifest_digest(&manifest_bytes);
-    let key = fetched_key(
-        &crate::registry::extract_registry(reference),
-        &repo,
-        &digest,
-    );
+    let key = fetched_key(&host, &repo, &digest);
     if let Some(local) = crate::data::image_source::fetched_archive(&key) {
         return Ok(FetchedImage { local, digest });
     }
