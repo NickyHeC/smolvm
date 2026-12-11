@@ -1121,51 +1121,6 @@ impl RegistryClient {
         Ok(())
     }
 
-    /// Fetch a manifest by reference (tag or digest).
-    pub async fn get_manifest(&self, repo: &str, reference: &str) -> Result<Vec<u8>> {
-        let url = format!("{}/v2/{}/manifests/{}", self.base_url, repo, reference);
-        let resp = self
-            .send_replayable(
-                self.request(reqwest::Method::GET, &url)
-                    .header(ACCEPT, MANIFEST_MEDIA_TYPE),
-            )
-            .await?;
-
-        if resp.status() == reqwest::StatusCode::NOT_FOUND {
-            return Err(RegistryError::BlobNotFound(format!(
-                "{}:{}",
-                repo, reference
-            )));
-        }
-
-        if !resp.status().is_success() {
-            return Err(RegistryError::ApiError {
-                status: resp.status().as_u16(),
-                body: error_body(resp).await,
-            });
-        }
-
-        // Detect OCI image indexes and Docker manifest lists — smolvm artifacts are
-        // always single-manifest; an index means the caller referenced a multi-arch
-        // Docker image rather than a .smolmachine artifact.
-        let content_type = resp
-            .headers()
-            .get(CONTENT_TYPE)
-            .and_then(|v| v.to_str().ok())
-            .unwrap_or("");
-        if content_type.contains("application/vnd.oci.image.index.v1+json")
-            || content_type.contains("application/vnd.docker.distribution.manifest.list.v2+json")
-        {
-            return Err(RegistryError::InvalidManifest(
-                "OCI image indexes (multi-arch manifests) are not supported; \
-                 this reference points to a Docker image, not a .smolmachine artifact"
-                    .into(),
-            ));
-        }
-
-        read_body_capped(resp, MAX_MANIFEST_BYTES, "manifest").await
-    }
-
     /// The content digest the registry reports for `reference` (a tag or
     /// digest), from a HEAD request: one authorized round-trip, no body, and on
     /// Docker Hub not counted against the pull rate limit. The digest is of the
@@ -1209,9 +1164,8 @@ impl RegistryClient {
     }
 
     /// Fetch a manifest OR image index by reference, returning the raw bytes and
-    /// the document's media type. Unlike [`get_manifest`], this accepts (and does
-    /// not reject) an image index — the caller decides whether to resolve it to a
-    /// platform manifest. Used by `pull` for multi-arch fan-out.
+    /// the document's media type. An image index is accepted, not rejected: the
+    /// caller decides whether to resolve it to a platform manifest. Used by `pull` for multi-arch fan-out.
     pub async fn get_manifest_raw(&self, repo: &str, reference: &str) -> Result<(Vec<u8>, String)> {
         let url = format!("{}/v2/{}/manifests/{}", self.base_url, repo, reference);
         let resp = self
@@ -3276,36 +3230,6 @@ mod http_tests {
         let client = RegistryClient::new(server.uri().to_string());
         let (bytes, _ct) = client.get_manifest_raw("myrepo", &digest).await.unwrap();
         assert_eq!(bytes, body);
-    }
-
-    // -----------------------------------------------------------------------
-    // Fix 2 (end-to-end): `get_manifest` must reject a body exceeding
-    // MAX_MANIFEST_BYTES via the up-front Content-Length check, rather than
-    // buffering the whole (here, > 32 MiB) body into host RAM before hashing.
-    // The body is honest (matches Content-Length) so the transport accepts it;
-    // our guard rejects it before reading past the header.
-    // -----------------------------------------------------------------------
-    #[tokio::test]
-    async fn test_manifest_oversized_rejected() {
-        let server = MockServer::start().await;
-
-        let oversized = vec![0u8; MAX_MANIFEST_BYTES + 1];
-        Mock::given(method("GET"))
-            .and(path("/v2/myrepo/manifests/latest"))
-            .respond_with(
-                ResponseTemplate::new(200)
-                    .insert_header("content-type", MANIFEST_MEDIA_TYPE)
-                    .set_body_bytes(oversized),
-            )
-            .mount(&server)
-            .await;
-
-        let client = RegistryClient::new(server.uri().to_string());
-        let err = client.get_manifest("myrepo", "latest").await.unwrap_err();
-        assert!(
-            matches!(err, RegistryError::ResponseTooLarge { .. }),
-            "oversized manifest must be rejected, got {err:?}"
-        );
     }
 
     // -----------------------------------------------------------------------
