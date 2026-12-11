@@ -20,10 +20,6 @@ use std::path::Path;
 pub struct MacOsExecutor;
 
 impl VmExecutor for MacOsExecutor {
-    fn requires_mount_wrapper(&self) -> bool {
-        true
-    }
-
     fn build_exec_command(
         &self,
         command: &Option<Vec<String>>,
@@ -62,28 +58,8 @@ impl VmExecutor for MacOsExecutor {
         Ok((exec_path, argv, cstrings))
     }
 
-    fn tool_search_paths(&self) -> &'static [&'static str] {
-        &[
-            "/opt/homebrew/opt/e2fsprogs/sbin",
-            "/usr/local/opt/e2fsprogs/sbin",
-            "/opt/homebrew/sbin",
-            "/usr/local/sbin",
-            "/sbin",
-            "/usr/sbin",
-        ]
-    }
-
     fn dylib_extension(&self) -> &'static str {
         "dylib"
-    }
-
-    fn library_search_paths(&self) -> &'static [&'static str] {
-        &[
-            "/opt/homebrew/lib",
-            "/usr/local/lib",
-            "/opt/homebrew/opt/libkrun/lib",
-            "/usr/local/opt/libkrun/lib",
-        ]
     }
 }
 
@@ -269,12 +245,6 @@ fn build_exec_args_direct(
 mod tests {
     use super::*;
     use tempfile::TempDir;
-
-    #[test]
-    fn test_macos_executor_requires_mount_wrapper() {
-        let executor = MacOsExecutor;
-        assert!(executor.requires_mount_wrapper());
-    }
 
     #[test]
     fn test_macos_dylib_extension() {

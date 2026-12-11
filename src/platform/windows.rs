@@ -17,10 +17,6 @@ use std::path::Path;
 pub struct WindowsExecutor;
 
 impl VmExecutor for WindowsExecutor {
-    fn requires_mount_wrapper(&self) -> bool {
-        false
-    }
-
     fn build_exec_command(
         &self,
         command: &Option<Vec<String>>,
@@ -51,16 +47,8 @@ impl VmExecutor for WindowsExecutor {
         Ok((exec_path, argv, cstrings))
     }
 
-    fn tool_search_paths(&self) -> &'static [&'static str] {
-        &[]
-    }
-
     fn dylib_extension(&self) -> &'static str {
         "dll"
-    }
-
-    fn library_search_paths(&self) -> &'static [&'static str] {
-        &[]
     }
 }
 

@@ -85,11 +85,6 @@ impl Os {
         matches!(self, Os::MacOs)
     }
 
-    /// Returns true if running on Linux.
-    pub const fn is_linux(&self) -> bool {
-        matches!(self, Os::Linux)
-    }
-
     /// Returns true if running on Windows.
     pub const fn is_windows(&self) -> bool {
         matches!(self, Os::Windows)
@@ -136,16 +131,6 @@ impl Arch {
             Arch::Arm64 => "arm64",
             Arch::X86_64 => "amd64",
         }
-    }
-
-    /// Returns true if running on ARM64.
-    pub const fn is_arm64(&self) -> bool {
-        matches!(self, Arch::Arm64)
-    }
-
-    /// Returns true if running on x86_64.
-    pub const fn is_x86_64(&self) -> bool {
-        matches!(self, Arch::X86_64)
     }
 }
 
@@ -201,13 +186,6 @@ impl Platform {
             (Os::Windows, Arch::Arm64) => "windows/arm64",
             (Os::Windows, Arch::X86_64) => "windows/amd64",
         }
-    }
-
-    /// Check if this platform supports Rosetta 2.
-    ///
-    /// Rosetta 2 is only available on Apple Silicon Macs.
-    pub const fn supports_rosetta(&self) -> bool {
-        matches!((self.os, self.arch), (Os::MacOs, Arch::Arm64))
     }
 }
 
@@ -351,44 +329,9 @@ mod tests {
     }
 
     #[test]
-    fn test_platform_supports_rosetta() {
-        let macos_arm = Platform {
-            os: Os::MacOs,
-            arch: Arch::Arm64,
-        };
-        let macos_intel = Platform {
-            os: Os::MacOs,
-            arch: Arch::X86_64,
-        };
-        let linux_arm = Platform {
-            os: Os::Linux,
-            arch: Arch::Arm64,
-        };
-        let linux_x86 = Platform {
-            os: Os::Linux,
-            arch: Arch::X86_64,
-        };
-
-        assert!(macos_arm.supports_rosetta());
-        assert!(!macos_intel.supports_rosetta());
-        assert!(!linux_arm.supports_rosetta());
-        assert!(!linux_x86.supports_rosetta());
-    }
-
-    #[test]
     fn test_os_helpers() {
         assert!(Os::MacOs.is_macos());
-        assert!(!Os::MacOs.is_linux());
-        assert!(Os::Linux.is_linux());
         assert!(!Os::Linux.is_macos());
-    }
-
-    #[test]
-    fn test_arch_helpers() {
-        assert!(Arch::Arm64.is_arm64());
-        assert!(!Arch::Arm64.is_x86_64());
-        assert!(Arch::X86_64.is_x86_64());
-        assert!(!Arch::X86_64.is_arm64());
     }
 
     #[test]

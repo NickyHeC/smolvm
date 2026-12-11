@@ -78,10 +78,6 @@ pub fn check_kvm_available() -> Result<()> {
 pub struct LinuxExecutor;
 
 impl VmExecutor for LinuxExecutor {
-    fn requires_mount_wrapper(&self) -> bool {
-        false
-    }
-
     fn build_exec_command(
         &self,
         command: &Option<Vec<String>>,
@@ -114,23 +110,8 @@ impl VmExecutor for LinuxExecutor {
         Ok((exec_path, argv, cstrings))
     }
 
-    fn tool_search_paths(&self) -> &'static [&'static str] {
-        &["/sbin", "/usr/sbin", "/usr/local/sbin"]
-    }
-
     fn dylib_extension(&self) -> &'static str {
         "so"
-    }
-
-    fn library_search_paths(&self) -> &'static [&'static str] {
-        &[
-            "/usr/lib",
-            "/usr/local/lib",
-            "/usr/lib64",
-            "/usr/local/lib64",
-            "/usr/lib/x86_64-linux-gnu",
-            "/usr/lib/aarch64-linux-gnu",
-        ]
     }
 }
 
@@ -159,12 +140,6 @@ pub fn rosetta_support() -> LinuxRosetta {
 mod tests {
     use super::*;
     use tempfile::TempDir;
-
-    #[test]
-    fn test_linux_executor_no_mount_wrapper() {
-        let executor = LinuxExecutor;
-        assert!(!executor.requires_mount_wrapper());
-    }
 
     #[test]
     fn test_linux_dylib_extension() {

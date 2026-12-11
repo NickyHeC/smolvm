@@ -207,26 +207,6 @@ pub struct VsockPort {
     pub listen: bool,
 }
 
-impl VsockPort {
-    /// Create a new vsock port where host listens.
-    pub fn host_listen(port: u32, socket_path: impl Into<PathBuf>) -> Self {
-        Self {
-            port,
-            socket_path: socket_path.into(),
-            listen: true,
-        }
-    }
-
-    /// Create a new vsock port where guest listens.
-    pub fn guest_listen(port: u32, socket_path: impl Into<PathBuf>) -> Self {
-        Self {
-            port,
-            socket_path: socket_path.into(),
-            listen: false,
-        }
-    }
-}
-
 /// Source of the guest root filesystem.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(tag = "type", rename_all = "lowercase")]
@@ -376,12 +356,6 @@ impl VmConfigBuilder {
     /// Add an environment variable.
     pub fn env(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
         self.config.env.push((key.into(), value.into()));
-        self
-    }
-
-    /// Set the boot timeout.
-    pub fn boot_timeout(mut self, timeout: Duration) -> Self {
-        self.config.timeouts.boot = timeout;
         self
     }
 
