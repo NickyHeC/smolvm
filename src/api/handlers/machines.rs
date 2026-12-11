@@ -131,7 +131,7 @@ fn record_to_info(name: &str, record: &VmRecord) -> MachineInfo {
         // Report the RESOLVED provisioned disk sizes, not the request echo: a
         // machine created without an explicit size still gets a real disk at the
         // node default, and billing/telemetry need the actual allocated GiB, not
-        // `None`. `open_or_create` provisions every VM a storage disk at
+        // `None`. Every VM is provisioned a storage disk at
         // `DEFAULT_STORAGE_SIZE_GIB` (and an overlay at `DEFAULT_OVERLAY_SIZE_GIB`)
         // when unset.
         storage_gb: Some(record.storage_gb.unwrap_or(DEFAULT_STORAGE_SIZE_GIB)),

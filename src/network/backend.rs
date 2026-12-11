@@ -58,15 +58,6 @@ impl NetworkBackend {
             Self::Host => "host",
         }
     }
-
-    /// Human-readable backend label for logs.
-    pub const fn log_label(self) -> &'static str {
-        match self {
-            Self::Tsi => "tsi",
-            Self::VirtioNet => "virtio-net",
-            Self::Host => "host",
-        }
-    }
 }
 
 impl std::fmt::Display for NetworkBackend {

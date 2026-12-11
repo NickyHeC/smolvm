@@ -275,11 +275,6 @@ impl RegistryConfig {
             .unwrap_or(DEFAULT_REGISTRY)
     }
 
-    /// Check if any registries are configured.
-    pub fn has_registries(&self) -> bool {
-        !self.registries.is_empty()
-    }
-
     /// Set credentials for a registry, creating or updating the entry.
     ///
     /// Clears `password_env` when a direct password is provided. Preserves any
@@ -1296,17 +1291,6 @@ mirror = "ghcr-mirror.example.com"
 
         // Should return None when env var is not set
         assert!(config.get_credentials("test.io").is_none());
-    }
-
-    #[test]
-    fn test_has_registries() {
-        let mut config = RegistryConfig::default();
-        assert!(!config.has_registries());
-
-        config
-            .registries
-            .insert("docker.io".to_string(), RegistryEntry::default());
-        assert!(config.has_registries());
     }
 
     #[test]

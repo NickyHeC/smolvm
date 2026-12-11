@@ -201,35 +201,8 @@ fn report_no_seed(name: &str, error: &crate::Error) {
     }
 }
 
-/// [`seed_first_start`] for the ephemeral `machine run` path, which boots
-/// before any record exists. The record-level gates cannot apply to a machine
-/// this very run is creating: it has completed no init, was not created from a
-/// pack (the `--from` and cached-artifact paths branch off earlier), and has
-/// no branch golden or foreign uid owner. Gating on the image and storage size
-/// is therefore the whole check, exactly [`seedable_image`]. Best-effort like
-/// every seed: without one the guest pulls as before.
-pub fn seed_ephemeral_run(
-    name: &str,
-    image: Option<&str>,
-    storage_gb: Option<u64>,
-    digest_ttl: Option<u64>,
-    proxy: Option<&str>,
-    no_proxy: Option<&str>,
-) -> bool {
-    seed_ephemeral_run_with_trust(
-        name,
-        image,
-        storage_gb,
-        digest_ttl,
-        proxy,
-        no_proxy,
-        false,
-        || {},
-    )
-}
-
 /// Image seeding is not built for this platform: nothing is seeded and the
-/// notice is never given, as [`seed_ephemeral_run`] does nothing here.
+/// notice is never given.
 #[cfg(not(unix))]
 #[allow(clippy::too_many_arguments)]
 pub fn seed_ephemeral_run_with_trust(
@@ -245,6 +218,14 @@ pub fn seed_ephemeral_run_with_trust(
     false
 }
 
+/// [`seed_first_start`] for the ephemeral `machine run` path, which boots
+/// before any record exists. The record-level gates cannot apply to a machine
+/// this very run is creating: it has completed no init, was not created from a
+/// pack (the `--from` and cached-artifact paths branch off earlier), and has
+/// no branch golden or foreign uid owner. Gating on the image and storage size
+/// is therefore the whole check, exactly [`seedable_image`]. Best-effort like
+/// every seed: without one the guest pulls as before.
+///
 /// Seed an ephemeral run whose workload also trusts the host's certificates,
 /// and notify the caller before a registry image needs a new seed.
 /// Returns `true` when a seeded storage disk was placed for `name`.

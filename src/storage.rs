@@ -519,11 +519,6 @@ impl DiskVersion {
             smolvm_version: env!("CARGO_PKG_VERSION").to_string(),
         }
     }
-
-    /// Check if this version is compatible with the current smolvm.
-    pub fn is_compatible(&self) -> bool {
-        self.format_version <= Self::CURRENT_VERSION
-    }
 }
 
 /// Shared disk implementation for storage and overlay disks.
@@ -548,12 +543,6 @@ impl<K: DiskType> VmDisk<K> {
             })?;
 
         Ok(data_dir.join("smolvm").join(K::DEFAULT_FILENAME))
-    }
-
-    /// Open or create the disk of the default size at the default location.
-    pub fn open_or_create() -> Result<Self> {
-        let path = Self::default_path()?;
-        Self::open_or_create_at(&path, K::DEFAULT_SIZE_GIB)
     }
 
     /// Open or create the disk of the custom size at a custom path.
@@ -866,14 +855,6 @@ impl<K: DiskType> VmDisk<K> {
     /// Get the path to the format marker file for a disk.
     fn disk_marker_path(&self) -> PathBuf {
         self.path.with_extension("formatted")
-    }
-}
-
-impl VmDisk<Storage> {
-    /// Open or create the storage disk at the default location with a custom size.
-    pub fn open_or_create_with_size(size_gb: u64) -> Result<Self> {
-        let path = Self::default_path()?;
-        Self::open_or_create_at(&path, size_gb)
     }
 }
 
@@ -1283,20 +1264,6 @@ mod tests {
         assert!(machine.join("overlay.formatted").exists());
         make_tree_removable(&cache);
         make_tree_removable(&base_cache);
-    }
-
-    #[test]
-    fn test_disk_version_compatibility() {
-        let version = DiskVersion::new("sha256:abc123");
-        assert!(version.is_compatible());
-
-        let future_version = DiskVersion {
-            format_version: 999,
-            created_at: "0".to_string(),
-            base_digest: "sha256:abc123".to_string(),
-            smolvm_version: "99.0.0".to_string(),
-        };
-        assert!(!future_version.is_compatible());
     }
 
     #[test]
