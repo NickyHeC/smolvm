@@ -304,23 +304,6 @@ pub fn is_permanent_error(error_msg: &str) -> bool {
     false
 }
 
-/// Check if an I/O error is likely transient and worth retrying.
-pub fn is_transient_io_error(error: &std::io::Error) -> bool {
-    use std::io::ErrorKind;
-
-    matches!(
-        error.kind(),
-        ErrorKind::ConnectionRefused
-            | ErrorKind::ConnectionReset
-            | ErrorKind::ConnectionAborted
-            | ErrorKind::NotConnected
-            | ErrorKind::BrokenPipe
-            | ErrorKind::TimedOut
-            | ErrorKind::Interrupted
-            | ErrorKind::WouldBlock
-    )
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
