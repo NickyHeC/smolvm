@@ -4318,9 +4318,9 @@ fn require_mediated_interceptor(record: &VmRecord, mediated_egress: bool) -> Res
     tag = "Machines",
     params(
         ("name" = String, Path, description = "Machine name"),
-        ("forkable" = Option<bool>, Query, description = "Start as a fork base (memfd RAM + control socket)"),
-        ("forkPoolSize" = Option<u32>, Query, description = "Planned runnable CUDA clones; implies forkable and enables automatic VRAM budgeting"),
-        ("cudaVramLimitMib" = Option<u64>, Query, description = "Optional logical VRAM limit per golden/clone session; requires forkPoolSize")
+        ("branchable" = Option<bool>, Query, description = "Start as a branch source (memfd RAM + control socket)"),
+        ("branchPoolSize" = Option<u32>, Query, description = "Planned runnable CUDA children; implies branchable and enables automatic VRAM budgeting"),
+        ("cudaVramLimitMib" = Option<u64>, Query, description = "Optional logical VRAM limit per source/child session; requires branchPoolSize")
     ),
     request_body = Option<crate::api::types::StartMachineRequest>,
     responses(
@@ -5013,22 +5013,21 @@ async fn acquire_fork_source_lock(
         .map_err(classify_fork_error)
 }
 
-/// Fork a running, forkable golden machine into a new clone (copy-on-write
-/// memory + disks).
+/// The older name of `POST .../branches`.
 #[utoipa::path(
     post,
     path = "/api/v1/machines/{name}/fork",
     tag = "Machines",
     params(
-        ("name" = String, Path, description = "Golden (source) machine name")
+        ("name" = String, Path, description = "Branch source machine name")
     ),
     request_body = ForkRequest,
     responses(
-        (status = 200, description = "Clone forked and running", body = MachineInfo),
-        (status = 400, description = "Invalid or unsupported fork request", body = ApiErrorResponse),
-        (status = 404, description = "Golden machine not found", body = ApiErrorResponse),
-        (status = 409, description = "Golden not forkable, or clone name already exists", body = ApiErrorResponse),
-        (status = 500, description = "Fork failed", body = ApiErrorResponse)
+        (status = 200, description = "Child branched and running", body = MachineInfo),
+        (status = 400, description = "Invalid or unsupported branch request", body = ApiErrorResponse),
+        (status = 404, description = "Source machine not found", body = ApiErrorResponse),
+        (status = 409, description = "Source is not branchable, or child name already exists", body = ApiErrorResponse),
+        (status = 500, description = "Branch failed", body = ApiErrorResponse)
     )
 )]
 pub async fn fork_machine(

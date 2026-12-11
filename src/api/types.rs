@@ -171,7 +171,7 @@ pub struct ResourceSpec {
     #[serde(default)]
     pub gpu: Option<bool>,
     /// Enable CUDA remoting (the guest sees the host NVIDIA GPU through the
-    /// bundled shims). Required on a golden that fork clones will train on.
+    /// bundled shims). Required on a source that children will train on.
     #[serde(default)]
     pub cuda: Option<bool>,
     /// Expose the host's virtualization extensions so the guest can run its own
@@ -2236,57 +2236,57 @@ pub struct ForkBatchResponse {
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct ForkRequest {
     /// Name for the new child machine.
-    #[schema(example = "clone-1")]
+    #[schema(example = "child-1")]
     pub name: String,
     /// Materialize the restored child as a new branch source so it can be
     /// branched again. This pays one eager guest-memory copy at child boot;
     /// descendants remain copy-on-write.
     #[serde(default, rename = "branchable", alias = "forkable")]
     pub forkable: bool,
-    /// Pin the clone's inbound port forwards. Without this, the golden's
-    /// forwards are remapped to freshly-allocated host ports so the clone does
-    /// not collide with the still-running golden or sibling clones.
+    /// Pin the child's inbound port forwards. Without this, the source's
+    /// forwards are remapped to freshly-allocated host ports so the child does
+    /// not collide with the still-running source or sibling children.
     #[serde(default)]
     pub ports: Vec<PortSpec>,
-    /// Share the golden's loaded CUDA weights with this clone instead of
-    /// copying them (one base copy in VRAM across sibling clones). Correct when
+    /// Share the source's loaded CUDA weights with this child instead of
+    /// copying them (one base copy in VRAM across sibling children). Correct when
     /// the base stays frozen (LoRA/QLoRA fine-tuning, inference).
     #[serde(default)]
     pub share_weights: bool,
-    /// Wait for the workload's standard forkpoint before snapshotting, then
-    /// release the clone only after identity and fork parameters are installed.
+    /// Wait for the workload's standard branch point before snapshotting, then
+    /// release the child only after identity and branch parameters are installed.
     #[serde(default)]
     pub wait_ready: bool,
-    /// Keep the clone parked at the inherited forkpoint as an already-booted
+    /// Keep the child parked at the inherited branch point as an already-booted
     /// pool slot. Implies `waitReady`; release it exactly once through the
-    /// fork-release endpoint after assigning job-specific parameters.
+    /// branch-release endpoint after assigning job-specific parameters.
     #[serde(default)]
     pub hold: bool,
     /// Keep the source paused as a reusable branch base.
     #[serde(default)]
     pub freeze_source: bool,
-    /// Keep the source's `/etc/machine-id` (and dbus id) in the clone instead
+    /// Keep the source's `/etc/machine-id` (and dbus id) in the child instead
     /// of minting a fresh one. Hostname, SSH host keys and cloud-init state are
     /// still re-minted. For same-tenant fan-out whose tools key a per-machine
     /// cache by machine id (Nx names its cache database after it), so a warm
-    /// source's cache stays visible in every clone.
+    /// source's cache stays visible in every child.
     #[serde(default)]
     pub keep_machine_id: bool,
-    /// Maximum seconds to wait for the golden workload's forkpoint. Defaults
+    /// Maximum seconds to wait for the source workload's branch point. Defaults
     /// to 240 when `waitReady` or `hold` is enabled.
     #[serde(default)]
     pub ready_timeout_secs: Option<u64>,
-    /// Per-fork parameters as KEY=VALUE strings. Delivered to the clone at
+    /// Per-child parameters as KEY=VALUE strings. Delivered to the child at
     /// `/etc/smolvm/fork-env` (dotenv format) for the already-running workload
-    /// to read, and merged into the clone's env for later exec sessions.
+    /// to read, and merged into the child's env for later exec sessions.
     #[serde(default)]
     pub env: Vec<String>,
-    /// Per-fork secrets as `SecretRef`s (host env var / absolute file). Merged
-    /// into the clone's persisted `secret_refs`, overriding same-named refs
-    /// inherited from the golden — so each clone gets its OWN secrets, resolved
+    /// Per-child secrets as `SecretRef`s (host env var / absolute file). Merged
+    /// into the child's persisted `secret_refs`, overriding same-named refs
+    /// inherited from the source, so each child gets its OWN secrets, resolved
     /// fresh on every `exec`, never written to the overlay/artifact or a guest
-    /// file, and isolated from the golden and sibling clones. This is the
-    /// fork-safe path: unlike `env`, the plaintext never lands at rest.
+    /// file, and isolated from the source and sibling children. This is the
+    /// branch-safe path: unlike `env`, the plaintext never lands at rest.
     #[serde(default)]
     #[schema(value_type = Object)]
     pub secrets: RequestSecretRefs,
@@ -2336,13 +2336,13 @@ pub struct CreateForkPoolRequest {
     /// CUDA pools when omitted; set false for full residency.
     #[serde(default)]
     pub auto_admission: Option<bool>,
-    /// Share immutable CUDA allocations with the golden and sibling workers.
+    /// Share immutable CUDA allocations with the source and sibling workers.
     #[serde(default)]
     pub share_weights: bool,
     /// Keep the source paused while this pool is replenished from its checkpoint.
     #[serde(default)]
     pub freeze_source: bool,
-    /// Maximum seconds to wait for the golden workload forkpoint.
+    /// Maximum seconds to wait for the source workload's branch point.
     #[serde(default)]
     pub ready_timeout_secs: Option<u64>,
     /// Default seconds an acquired worker may run without a heartbeat.
@@ -2400,7 +2400,7 @@ pub struct ForkPoolInfo {
     /// Aggregate dynamic resident limit shared by pools on this CUDA device.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub effective_device_limit: Option<u32>,
-    /// Host CUDA device inherited from the pool golden.
+    /// Host CUDA device inherited from the pool source.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cuda_device_ordinal: Option<u32>,
     /// Human-readable reason for the current automatic limit.

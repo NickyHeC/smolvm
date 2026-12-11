@@ -2426,13 +2426,13 @@
         "tags": [
           "Machines"
         ],
-        "summary": "Fork a running, forkable golden machine into a new clone (copy-on-write\nmemory + disks).",
+        "summary": "The older name of `POST .../branches`.",
         "operationId": "fork_machine",
         "parameters": [
           {
             "name": "name",
             "in": "path",
-            "description": "Golden (source) machine name",
+            "description": "Branch source machine name",
             "required": true,
             "schema": {
               "type": "string"
@@ -2451,7 +2451,7 @@
         },
         "responses": {
           "200": {
-            "description": "Clone forked and running",
+            "description": "Child branched and running",
             "content": {
               "application/json": {
                 "schema": {
@@ -2461,7 +2461,7 @@
             }
           },
           "400": {
-            "description": "Invalid or unsupported fork request",
+            "description": "Invalid or unsupported branch request",
             "content": {
               "application/json": {
                 "schema": {
@@ -2471,7 +2471,7 @@
             }
           },
           "404": {
-            "description": "Golden machine not found",
+            "description": "Source machine not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -2481,7 +2481,7 @@
             }
           },
           "409": {
-            "description": "Golden not forkable, or clone name already exists",
+            "description": "Source is not branchable, or child name already exists",
             "content": {
               "application/json": {
                 "schema": {
@@ -2491,7 +2491,7 @@
             }
           },
           "500": {
-            "description": "Fork failed",
+            "description": "Branch failed",
             "content": {
               "application/json": {
                 "schema": {
@@ -3382,18 +3382,18 @@
             }
           },
           {
-            "name": "forkable",
+            "name": "branchable",
             "in": "query",
-            "description": "Start as a fork base (memfd RAM + control socket)",
+            "description": "Start as a branch source (memfd RAM + control socket)",
             "required": false,
             "schema": {
               "type": "boolean"
             }
           },
           {
-            "name": "forkPoolSize",
+            "name": "branchPoolSize",
             "in": "query",
-            "description": "Planned runnable CUDA clones; implies forkable and enables automatic VRAM budgeting",
+            "description": "Planned runnable CUDA children; implies branchable and enables automatic VRAM budgeting",
             "required": false,
             "schema": {
               "type": "integer",
@@ -3404,7 +3404,7 @@
           {
             "name": "cudaVramLimitMib",
             "in": "query",
-            "description": "Optional logical VRAM limit per golden/clone session; requires forkPoolSize",
+            "description": "Optional logical VRAM limit per source/child session; requires branchPoolSize",
             "required": false,
             "schema": {
               "type": "integer",
@@ -3656,7 +3656,7 @@
             }
           },
           "404": {
-            "description": "Golden machine not found",
+            "description": "Source machine not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -3666,7 +3666,7 @@
             }
           },
           "409": {
-            "description": "Pool already exists or golden is invalid",
+            "description": "Pool already exists or source is invalid",
             "content": {
               "application/json": {
                 "schema": {
@@ -5077,12 +5077,12 @@
               "null"
             ],
             "format": "int64",
-            "description": "Maximum seconds to wait for the golden workload forkpoint.",
+            "description": "Maximum seconds to wait for the source workload's branch point.",
             "minimum": 0
           },
           "shareWeights": {
             "type": "boolean",
-            "description": "Share immutable CUDA allocations with the golden and sibling workers."
+            "description": "Share immutable CUDA allocations with the source and sibling workers."
           },
           "source": {
             "type": "string",
@@ -6584,7 +6584,7 @@
               "null"
             ],
             "format": "int32",
-            "description": "Host CUDA device inherited from the pool golden.",
+            "description": "Host CUDA device inherited from the pool source.",
             "minimum": 0
           },
           "deleting": {
@@ -6734,7 +6734,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Per-fork parameters as KEY=VALUE strings. Delivered to the clone at\n`/etc/smolvm/fork-env` (dotenv format) for the already-running workload\nto read, and merged into the clone's env for later exec sessions."
+            "description": "Per-child parameters as KEY=VALUE strings. Delivered to the child at\n`/etc/smolvm/fork-env` (dotenv format) for the already-running workload\nto read, and merged into the child's env for later exec sessions."
           },
           "freezeSource": {
             "type": "boolean",
@@ -6742,11 +6742,11 @@
           },
           "hold": {
             "type": "boolean",
-            "description": "Keep the clone parked at the inherited forkpoint as an already-booted\npool slot. Implies `waitReady`; release it exactly once through the\nfork-release endpoint after assigning job-specific parameters."
+            "description": "Keep the child parked at the inherited branch point as an already-booted\npool slot. Implies `waitReady`; release it exactly once through the\nbranch-release endpoint after assigning job-specific parameters."
           },
           "keepMachineId": {
             "type": "boolean",
-            "description": "Keep the source's `/etc/machine-id` (and dbus id) in the clone instead\nof minting a fresh one. Hostname, SSH host keys and cloud-init state are\nstill re-minted. For same-tenant fan-out whose tools key a per-machine\ncache by machine id (Nx names its cache database after it), so a warm\nsource's cache stays visible in every clone."
+            "description": "Keep the source's `/etc/machine-id` (and dbus id) in the child instead\nof minting a fresh one. Hostname, SSH host keys and cloud-init state are\nstill re-minted. For same-tenant fan-out whose tools key a per-machine\ncache by machine id (Nx names its cache database after it), so a warm\nsource's cache stays visible in every child."
           },
           "labels": {
             "type": "object",
@@ -6761,14 +6761,14 @@
           "name": {
             "type": "string",
             "description": "Name for the new child machine.",
-            "example": "clone-1"
+            "example": "child-1"
           },
           "ports": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/PortSpec"
             },
-            "description": "Pin the clone's inbound port forwards. Without this, the golden's\nforwards are remapped to freshly-allocated host ports so the clone does\nnot collide with the still-running golden or sibling clones."
+            "description": "Pin the child's inbound port forwards. Without this, the source's\nforwards are remapped to freshly-allocated host ports so the child does\nnot collide with the still-running source or sibling children."
           },
           "readyTimeoutSecs": {
             "type": [
@@ -6776,20 +6776,20 @@
               "null"
             ],
             "format": "int64",
-            "description": "Maximum seconds to wait for the golden workload's forkpoint. Defaults\nto 240 when `waitReady` or `hold` is enabled.",
+            "description": "Maximum seconds to wait for the source workload's branch point. Defaults\nto 240 when `waitReady` or `hold` is enabled.",
             "minimum": 0
           },
           "secrets": {
             "type": "object",
-            "description": "Per-fork secrets as `SecretRef`s (host env var / absolute file). Merged\ninto the clone's persisted `secret_refs`, overriding same-named refs\ninherited from the golden — so each clone gets its OWN secrets, resolved\nfresh on every `exec`, never written to the overlay/artifact or a guest\nfile, and isolated from the golden and sibling clones. This is the\nfork-safe path: unlike `env`, the plaintext never lands at rest."
+            "description": "Per-child secrets as `SecretRef`s (host env var / absolute file). Merged\ninto the child's persisted `secret_refs`, overriding same-named refs\ninherited from the source, so each child gets its OWN secrets, resolved\nfresh on every `exec`, never written to the overlay/artifact or a guest\nfile, and isolated from the source and sibling children. This is the\nbranch-safe path: unlike `env`, the plaintext never lands at rest."
           },
           "shareWeights": {
             "type": "boolean",
-            "description": "Share the golden's loaded CUDA weights with this clone instead of\ncopying them (one base copy in VRAM across sibling clones). Correct when\nthe base stays frozen (LoRA/QLoRA fine-tuning, inference)."
+            "description": "Share the source's loaded CUDA weights with this child instead of\ncopying them (one base copy in VRAM across sibling children). Correct when\nthe base stays frozen (LoRA/QLoRA fine-tuning, inference)."
           },
           "waitReady": {
             "type": "boolean",
-            "description": "Wait for the workload's standard forkpoint before snapshotting, then\nrelease the clone only after identity and fork parameters are installed."
+            "description": "Wait for the workload's standard branch point before snapshotting, then\nrelease the child only after identity and branch parameters are installed."
           }
         },
         "additionalProperties": false
@@ -8462,7 +8462,7 @@
               "boolean",
               "null"
             ],
-            "description": "Enable CUDA remoting (the guest sees the host NVIDIA GPU through the\nbundled shims). Required on a golden that fork clones will train on."
+            "description": "Enable CUDA remoting (the guest sees the host NVIDIA GPU through the\nbundled shims). Required on a source that children will train on."
           },
           "diskDurability": {
             "oneOf": [

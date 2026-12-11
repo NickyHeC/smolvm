@@ -530,8 +530,8 @@ fn validate_ttl(ttl: u64) -> Result<u64, ApiError> {
     responses(
         (status = 200, description = "Pool accepted for asynchronous fill", body = ForkPoolInfo),
         (status = 400, description = "Invalid pool configuration", body = ApiErrorResponse),
-        (status = 404, description = "Golden machine not found", body = ApiErrorResponse),
-        (status = 409, description = "Pool already exists or golden is invalid", body = ApiErrorResponse)
+        (status = 404, description = "Source machine not found", body = ApiErrorResponse),
+        (status = 409, description = "Pool already exists or source is invalid", body = ApiErrorResponse)
     )
 )]
 pub async fn create_pool(
