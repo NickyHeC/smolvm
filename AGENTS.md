@@ -180,7 +180,7 @@ rejected with a hint to build first (`docker build … && docker save … | … 
 | Flag | Short | Used on | Description |
 |------|-------|---------|-------------|
 | `--image` | `-I` | run, create, pack create | OCI image, or a local source: a Docker-save/OCI archive (`./img.tar`, or `-` for stdin) or unpacked rootfs dir (`./rootfs/`) |
-| `--name` | `-n` | run, start, stop, status, exec, update | Machine name (default: "default"); `exec` takes only the long form |
+| `--name` | `-n` | run, create, start, stop, status, exec, update | Machine name (default: "default"); `exec` takes only the long form |
 | `--net` | | run, create, update, pack run | Enable outbound networking (off by default) |
 | `--gpu` | | run, create, update, pack create | Enable GPU acceleration (Vulkan via virtio-gpu) |
 | `--gpu-vram` | | run, create | GPU shared-memory region size in MiB (default: 4096). Ignored without `--gpu`. |
@@ -193,18 +193,18 @@ rejected with a hint to build first (`docker build … && docker save … | … 
 | `--tty` | `-t` | run, exec, pack run | Allocate pseudo-TTY |
 | `--allow-cidr` | | run, create, update | CIDR egress filter (implies --net) |
 | `--block-private` | | run, create | Block private and internal destinations, keep the public internet (implies --net) |
-| `--allow-private` | | run, create | Re-open one private CIDR under `--block-private` |
+| `--allow-private` | | run, create, update | Re-open one private CIDR under `--block-private` |
 | `--deny-cidr` | | run, create | Deny egress to a CIDR, checked before anything is allowed (implies --net) |
 | `--allow-udp` | | run, create, update | Allow UDP to `CIDR[:PORT[-END]]`, also under an egress interceptor; a deny still wins (implies --net) |
 | `--allow-host` | | run, create, update | Hostname egress filter, resolved at VM start (implies --net) |
 | `--allow-host-pattern` | | run, create, update | Opt-in exact hostname or `*.domain` subdomains (implies --net) |
 | `--ssh-agent` | | run, create, pack run | Forward host SSH agent (git/ssh without exposing keys) |
 | `--extra-ca-roots` | | run, create, update | Trust the CA certificates in a PEM file for this machine only: added to its guest CA bundle (`SSL_CERT_FILE`, `NODE_EXTRA_CA_CERTS`, …) and trusted by its credential interceptor (repeatable; `update --remove-extra-ca-roots`) |
-| `--rosetta` | | run, create | Run x86_64 Linux images on Apple Silicon through Rosetta 2. Pulls `linux/amd64` unless `--oci-platform` says otherwise. |
+| `--rosetta` | | run, create, update | Run x86_64 Linux images on Apple Silicon through Rosetta 2. Pulls `linux/amd64` unless `--oci-platform` says otherwise. |
 | `--oci-platform` | | run, create, pack create | Image platform to pull from a multi-arch image (`os/arch`, e.g. `linux/amd64`). Recorded on the machine and used on every start. |
 | `--nested` | | run, create | Let the guest run its own VMs (nested KVM). Off by default; it exposes the host kernel's nested-KVM code to the guest, so enable it only for trusted workloads. |
 | `--serial` | | run, create | Pass a host serial device into the machine as `/dev/ttySMOL0`, `/dev/ttySMOL1`, ...: `DEVICE[:BAUD]`, default 115200 (see `docs/serial-devices.md`) |
-| `--state-dir` | | every command (Linux) | Keep all smolvm state under one directory instead of the default ones, e.g. to run a second engine version beside an installed one |
+| `--state-dir` | | every command | Keep all smolvm state under one directory instead of the default ones, e.g. to run a second engine version beside an installed one |
 | `--stop-on-exit` | | create | Stop the machine when its workload exits, whatever the exit status |
 
 ## Smolfile
