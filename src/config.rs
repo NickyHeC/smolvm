@@ -217,25 +217,6 @@ pub struct SmolvmConfig {
 }
 
 impl SmolvmConfig {
-    /// Create a new configuration with default values.
-    ///
-    /// This is the fallible version of `Default::default()`. Use this when
-    /// you need to handle database initialization errors.
-    pub fn try_default() -> Result<Self> {
-        Ok(Self {
-            db: SmolvmDb::open()?,
-            version: 1,
-            default_cpus: DEFAULT_MICROVM_CPU_COUNT,
-            default_mem: default_microvm_memory_mib(),
-            default_dns: network::default_dns(),
-            #[cfg(target_os = "macos")]
-            storage_volume: String::new(),
-            vms: BTreeMap::new(),
-        })
-    }
-}
-
-impl SmolvmConfig {
     /// Load configuration from the database.
     ///
     /// Opens the database and loads all config settings and VM records in a
@@ -1220,128 +1201,6 @@ impl VmRecord {
         }
     }
 
-    /// Create a new VM record with restart configuration.
-    pub fn new_with_restart(
-        name: String,
-        cpus: u8,
-        mem: u32,
-        mounts: Vec<(String, String, bool)>,
-        ports: Vec<(u16, u16)>,
-        network: bool,
-        restart: RestartConfig,
-    ) -> Self {
-        Self {
-            database_identity: None,
-            execution_identity: None,
-            name,
-            created_at: crate::util::current_timestamp(),
-            state: RecordState::Created,
-            pause_reason: None,
-            paused_checkpoint: None,
-            pid: None,
-            pid_start_time: None,
-            engine_build: None,
-            cpus,
-            mem,
-            block_io: Default::default(),
-            disk_durability: Default::default(),
-            disks: Vec::new(),
-            cache_disk: None,
-            disk_volumes: Vec::new(),
-            block_private: None,
-            mounts,
-            staged_mounts: Vec::new(),
-            recorded_ownership: false,
-            staged_mounts_detached_from: None,
-            mount_owners: Vec::new(),
-            ports,
-            udp_ports: Vec::new(),
-            allocated_ports: Vec::new(),
-            listen_addresses: Vec::new(),
-            published_sockets: Vec::new(),
-            network,
-            gpu: None,
-            gpu_vram_mib: None,
-            nested_virt: None,
-            rosetta: None,
-            no_workspace: None,
-            oci_platform: None,
-            restart,
-            last_exit_code: None,
-            init: Vec::new(),
-            init_completed: false,
-            remote_volumes: Vec::new(),
-            env: Vec::new(),
-            secret_refs: std::collections::BTreeMap::new(),
-            workdir: None,
-            user: None,
-            storage_gb: None,
-            overlay_gb: None,
-            allowed_cidrs: None,
-            egress_rules: Vec::new(),
-            network_backend: None,
-            dns: None,
-            dns_options: Vec::new(),
-            shm_size: None,
-            network_name: None,
-            guest_subnet: None,
-            switch: None,
-            image: None,
-            entrypoint: Vec::new(),
-            cmd: Vec::new(),
-            labels: Default::default(),
-            health_cmd: None,
-            health_interval_secs: None,
-            health_timeout_secs: None,
-            health_retries: None,
-            health_startup_grace_secs: None,
-            ssh_agent: false,
-            cuda: false,
-            forkable: false,
-            detached: false,
-            keep_identity: false,
-            stop_on_exit: false,
-            stop_signal: None,
-            stop_timeout_secs: None,
-            cuda_fork_pool_size: None,
-            cuda_vram_limit_mib: None,
-            cuda_preload_modules: false,
-            docker_socket: false,
-            auto_ports: None,
-            dns_filter_hosts: None,
-            credential_policy: None,
-            extra_ca_roots: None,
-            extra_ca_roots_mount: false,
-            external_interceptor_required: false,
-            mediated_egress_required: false,
-            credential_placeholders: std::collections::BTreeMap::new(),
-            credentials_supplied_by_api: false,
-            credentials_supplied_bindings: Default::default(),
-            credential_withheld_variables: Default::default(),
-            ephemeral: false,
-            source_smolmachine: None,
-            packed_image_on_storage: false,
-            image_from_artifact: false,
-            source_registry_ref: None,
-            image_origin: None,
-            image_origin_digest: None,
-            golden: None,
-            checkpoint_head: None,
-            agent_rootfs_digest: None,
-            agent_rootfs_path: None,
-            gpu_window_mib: None,
-            launched_network_backend: None,
-            fork_generation: None,
-            fork_lineage_pid_start_time: None,
-            fork_overlay_owner: None,
-            disk_overlay_owner: None,
-            host_uid_owner: None,
-            forkpoint_held: false,
-            fork_env: Vec::new(),
-            runtime_managed: false,
-        }
-    }
-
     /// Check if the VM process is still alive.
     ///
     /// Uses start time verification to detect PID reuse by the OS.
@@ -1561,14 +1420,6 @@ impl VmRecord {
     /// directories. False on a branch, which only keeps the working copies.
     pub fn staged_mounts_sync_to_host(&self) -> bool {
         self.staged_mounts_detached_from.is_none()
-    }
-
-    /// Whether this machine's image can be fetched. Always: a machine with no
-    /// network has its registry image fetched on the host (see
-    /// [`Self::image_needs_host_fetch`]). Kept so existing callers that check
-    /// at create keep compiling.
-    pub fn validate_image_fetchable(&self) -> crate::Result<()> {
-        Ok(())
     }
 
     /// Record that this machine's storage disk holds its image, after a start
@@ -2789,22 +2640,6 @@ mod tests {
             back.secret_refs["DB_URL"].from_env.as_deref(),
             Some("PROD_DB")
         );
-    }
-
-    #[test]
-    fn test_vm_record_with_restart() {
-        let restart = RestartConfig {
-            policy: RestartPolicy::Always,
-            max_retries: 5,
-            ..Default::default()
-        };
-        let record =
-            VmRecord::new_with_restart("test".to_string(), 2, 512, vec![], vec![], false, restart);
-
-        let json = serde_json::to_string(&record).unwrap();
-        let deserialized: VmRecord = serde_json::from_str(&json).unwrap();
-        assert_eq!(deserialized.restart.policy, RestartPolicy::Always);
-        assert_eq!(deserialized.restart.max_retries, 5);
     }
 
     #[test]

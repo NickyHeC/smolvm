@@ -2,9 +2,6 @@ use ipnet::IpNet;
 use serde::{Deserialize, Serialize};
 use std::net::{IpAddr, Ipv4Addr};
 
-/// Fallback DNS server (Cloudflare) used when the host's resolver cannot be detected.
-pub const FALLBACK_DNS: &str = "1.1.1.1";
-
 /// Fallback DNS server as `IpAddr`.
 pub const FALLBACK_DNS_ADDR: IpAddr = IpAddr::V4(Ipv4Addr::new(1, 1, 1, 1));
 
@@ -72,11 +69,6 @@ fn host_nameservers() -> Vec<IpAddr> {
 /// Default DNS as string — prefers host's resolver, falls back to 1.1.1.1.
 pub fn default_dns() -> String {
     host_dns().to_string()
-}
-
-/// Default DNS as `IpAddr`.
-pub fn default_dns_addr() -> IpAddr {
-    host_dns()
 }
 
 /// systemd-resolved's uplink resolver list.

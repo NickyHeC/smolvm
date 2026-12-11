@@ -685,14 +685,6 @@ pub fn set_scope_memory_max(
     Ok(())
 }
 
-/// Update the CPU quota of an existing transient VM scope without restarting it.
-pub fn set_scope_cpu_count(machine_id: &str, cpus: u8) -> Result<()> {
-    if cpus == 0 {
-        return Err(Error::config("CPU resize", "CPU count must be nonzero"));
-    }
-    set_scope_cpu_quota(machine_id, u64::from(cpus) * 1_000_000)
-}
-
 /// Set an existing transient VM scope's CPU quota to `usec_per_sec` of CPU
 /// time per wall-clock second across all its threads (1_000_000 = one CPU),
 /// at runtime only, without restarting it.

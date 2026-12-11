@@ -494,13 +494,6 @@ pub fn archive_config_digest(archive: &std::path::Path) -> Result<String> {
 /// or `None` when the guest pulls it as usual. For the synchronous start
 /// paths; the caller persists the pin with
 /// [`crate::config::VmRecord::pin_host_fetched_image`].
-pub fn host_fetch_for(
-    record: &crate::config::VmRecord,
-    auth: &PullAuth,
-) -> Result<Option<FetchedImage>> {
-    host_fetch_with_download_notice(record, auth, || {})
-}
-
 fn host_fetch_with_download_notice(
     record: &crate::config::VmRecord,
     auth: &PullAuth,
@@ -525,8 +518,9 @@ fn host_fetch_with_download_notice(
     .map(Some)
 }
 
-/// [`host_fetch_for`], then persist the pin on `name`'s record so this and every
-/// later start boot the same bytes. Returns the record to launch.
+/// Fetch `record`'s image on the host when it needs that, then persist the pin
+/// on `name`'s record so this and every later start boot the same bytes.
+/// Returns the record to launch.
 pub fn pin_for_start(
     db: &crate::db::SmolvmDb,
     name: &str,

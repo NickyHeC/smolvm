@@ -179,17 +179,7 @@ fn report_no_seed(name: &str, error: &crate::Error) {
 /// no branch golden or foreign uid owner. Gating on the image and storage size
 /// is therefore the whole check, exactly [`seedable_image`]. Best-effort like
 /// every seed: without one the guest pulls as before.
-pub fn seed_ephemeral_run(
-    name: &str,
-    image: Option<&str>,
-    storage_gb: Option<u64>,
-    digest_ttl: Option<u64>,
-    proxy: Option<&str>,
-    no_proxy: Option<&str>,
-) -> bool {
-    seed_ephemeral_run_with_trust(name, image, storage_gb, digest_ttl, proxy, no_proxy, false)
-}
-
+///
 /// Seed an ephemeral run whose workload also trusts the host's certificates.
 /// Returns `true` when a seeded storage disk was placed for `name`.
 #[allow(clippy::too_many_arguments)]

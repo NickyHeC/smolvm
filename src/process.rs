@@ -937,22 +937,6 @@ pub fn raise_managed_vmm_memory_budget(
     Ok(false)
 }
 
-/// Update only a verified VMM's own CPU quota, never a shared enclosing cgroup.
-pub fn set_managed_vmm_cpu_count(
-    machine: &str,
-    pid: Pid,
-    started: Option<u64>,
-    cpus: u8,
-) -> Result<bool> {
-    if cpus == 0 {
-        return Err(Error::agent(
-            "CPU resize",
-            "invalid CPU count or VMM process identity changed",
-        ));
-    }
-    set_managed_vmm_cpu_quota(machine, pid, started, u64::from(cpus) * 1_000_000)
-}
-
 /// The `cpu.max` quota, per `period_us`, that grants `usec_per_sec` of CPU
 /// time per second. The kernel refuses a quota under 1 ms, so it never goes
 /// below that; [`cpu_max_period_us`] picks a period long enough that the floor
@@ -5026,15 +5010,6 @@ fn reap_after_exit_event(pid: Pid) -> i32 {
         }
         std::thread::sleep(Duration::from_millis(1));
     }
-}
-
-/// Result of a fork operation.
-#[derive(Debug)]
-pub enum ForkResult {
-    /// This is the parent process. Contains the child's PID.
-    Parent(Pid),
-    /// This is the child process.
-    Child,
 }
 
 /// Fork a child process that becomes a session leader.

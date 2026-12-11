@@ -4852,7 +4852,7 @@ pub fn materialize_pack_layers_with_options(
         unreachable!("shared pack extraction is Linux-only")
     }
     // A chunked checkpoint was prepared once into its shared tree (see
-    // checkpoint_delta::prepare_restore); its payload is the store, not the
+    // checkpoint_delta::prepare_restore_with_digest); its payload is the store, not the
     // files a machine installs. Point the machine at that tree, as a shared
     // extraction would, instead of extracting the store privately.
     let prepared = smolvm_pack::extract::shared_pack_dir(

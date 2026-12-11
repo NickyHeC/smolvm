@@ -2305,12 +2305,6 @@ impl SmolvmDb {
         })
     }
 
-    /// Load all VMs into an in-memory HashMap (for compatibility layer).
-    pub fn load_all_vms(&self) -> Result<HashMap<String, VmRecord>> {
-        let vms = self.list_vms()?;
-        Ok(vms.into_iter().collect())
-    }
-
     /// Load all config settings and VM records in a single transaction.
     pub fn load_all(&self) -> Result<(HashMap<String, String>, BTreeMap<String, VmRecord>)> {
         let database = self.path.canonicalize()?;
@@ -2379,36 +2373,6 @@ impl SmolvmDb {
                 }
             }
             tx.commit().db_err("commit config save")?;
-            Ok(())
-        })
-    }
-
-    // ========================================================================
-    // Global Config Operations
-    // ========================================================================
-
-    /// Get a global configuration value.
-    pub fn get_config(&self, key: &str) -> Result<Option<String>> {
-        self.with_conn(|conn| {
-            conn.query_row(
-                "SELECT value FROM config WHERE key = ?1",
-                params![key],
-                |row| row.get::<_, String>(0),
-            )
-            .optional()
-            .db_err(format!("get config '{}'", key))
-        })
-    }
-
-    /// Set a global configuration value.
-    pub fn set_config(&self, key: &str, value: &str) -> Result<()> {
-        self.with_conn(|conn| {
-            conn.execute(
-                "INSERT INTO config (key, value) VALUES (?1, ?2)
-                 ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-                params![key, value],
-            )
-            .db_err(format!("set config '{}'", key))?;
             Ok(())
         })
     }
@@ -2717,18 +2681,6 @@ mod tests {
         for reader in readers {
             reader.join().unwrap().unwrap();
         }
-    }
-
-    #[test]
-    fn test_config_settings() {
-        let (_dir, db) = temp_db();
-
-        db.set_config("test_key", "test_value").unwrap();
-
-        let value = db.get_config("test_key").unwrap().unwrap();
-        assert_eq!(value, "test_value");
-
-        assert!(db.get_config("nonexistent").unwrap().is_none());
     }
 
     #[test]

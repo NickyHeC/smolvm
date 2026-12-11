@@ -896,13 +896,9 @@ fn lock_shared_extraction(shared: &Path) -> Result<std::fs::File> {
 /// Make a chunked checkpoint file restorable through the ordinary extraction
 /// path: import it, then materialize its full payload into the shared
 /// extraction directory its footer names, reusing the closest held base's
-/// materialization. Returns `None` for classic files.
-pub fn prepare_restore(artifact: &Path) -> Result<Option<PathBuf>> {
-    prepare_restore_with_digest(artifact, None)
-}
-
-/// [`prepare_restore`] given the SHA-256 the service took of `artifact` as it
-/// received it, so recording the tree's identity does not read it again.
+/// materialization. Returns `None` for classic files. `digest` is the SHA-256
+/// the service took of `artifact` as it received it, so recording the tree's
+/// identity does not read it again.
 pub fn prepare_restore_with_digest(
     artifact: &Path,
     mut digest: Option<smolvm_pack::extract::ArtifactDigestProof>,
