@@ -38,8 +38,6 @@
 //! DNS is low-volume and its answers are quick, so the tables here are small and
 //! loss under saturation just makes a guest see a normal DNS timeout.
 
-#[cfg(test)]
-use crate::dns_forward::start_udp_query;
 use crate::dns_forward::{Forwarder, DNS_MAX_MSG};
 use crate::queues::WakePipe;
 use crate::virtio_net_log;
@@ -334,41 +332,6 @@ mod tests {
     use super::*;
     use std::net::UdpSocket as HostUdpSocket;
     use std::sync::atomic::AtomicBool;
-
-    /// `start_udp_query` sends off a non-blocking connected socket; its single
-    /// response is collected later without blocking. Exercises the real fn
-    /// against a loopback echo "resolver" (arbitrary port, so no port-53 dep).
-    #[test]
-    fn start_udp_query_sends_and_receives_nonblocking() {
-        let upstream = HostUdpSocket::bind("127.0.0.1:0").unwrap();
-        let upstream_addr = upstream.local_addr().unwrap();
-        let resolver = thread::spawn(move || {
-            let mut buf = [0u8; 512];
-            upstream
-                .set_read_timeout(Some(Duration::from_secs(2)))
-                .unwrap();
-            let (n, peer) = upstream.recv_from(&mut buf).unwrap();
-            upstream.send_to(&buf[..n], peer).unwrap();
-        });
-
-        let sock = start_udp_query(upstream_addr, b"\x12\x34hello-dns").unwrap();
-
-        let deadline = Instant::now() + Duration::from_secs(2);
-        let mut buf = [0u8; 512];
-        loop {
-            match sock.recv(&mut buf) {
-                Ok(n) => {
-                    assert_eq!(&buf[..n], b"\x12\x34hello-dns");
-                    break;
-                }
-                Err(_) if Instant::now() < deadline => {
-                    thread::sleep(Duration::from_millis(5));
-                }
-                Err(e) => panic!("no DNS answer: {e}"),
-            }
-        }
-        resolver.join().unwrap();
-    }
 
     /// A virtio-net machine's gateway follows the host to another network: the
     /// host names another resolver, and the next name goes to it, with the

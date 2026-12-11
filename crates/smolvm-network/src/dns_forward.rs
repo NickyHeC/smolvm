@@ -362,15 +362,6 @@ fn answer_all<W>(exchange: Exchange<W>, answer: Option<&[u8]>, out: &mut Vec<Ans
     }
 }
 
-/// Open a non-blocking host UDP socket connected to `upstream` and send the
-/// query. The single response is collected later.
-pub fn start_udp_query(upstream: SocketAddr, query: &[u8]) -> std::io::Result<UdpSocket> {
-    let socket = bind_for(upstream)?;
-    socket.connect(upstream)?;
-    socket.send(query)?;
-    Ok(socket)
-}
-
 /// How often a forwarder that follows the host reads the host's resolvers
 /// again, at most, and only while queries arrive.
 pub const UPSTREAM_REFRESH: Duration = Duration::from_secs(1);
