@@ -1424,15 +1424,6 @@ impl<S: Read + Write> Client<S> {
         }
     }
 
-    /// Fire-and-forget instantiate: `graph` is a virtual graph handle; the
-    /// guest supplies a virtual exec handle the host maps to the real exec.
-    pub fn graph_instantiate_deferred(&mut self, graph: u64, exec_vh: u64) -> Result<()> {
-        self.call_deferred(
-            &Request::GraphInstantiate { graph, exec_vh },
-            Op::GraphInstantiate,
-        )
-    }
-
     /// Instantiate synchronously: unlike graph launch, instantiation is a
     /// validation API and must return malformed/invalid graph errors directly.
     pub fn graph_instantiate(&mut self, graph: u64, exec_vh: u64) -> Result<()> {
