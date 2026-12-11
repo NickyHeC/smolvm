@@ -125,35 +125,6 @@ pub fn peer_socket_path(dir: &Path, index: u8) -> PathBuf {
     dir.join(format!("{index}.sock"))
 }
 
-/// Write one length-prefixed packet.
-pub fn write_packet(stream: &mut impl Write, packet: &[u8]) -> io::Result<()> {
-    let len = u32::try_from(packet.len())
-        .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "packet too large"))?;
-    stream.write_all(&len.to_be_bytes())?;
-    stream.write_all(packet)
-}
-
-/// Read one length-prefixed packet. `Ok(None)` on clean EOF at a frame
-/// boundary; oversized lengths are corruption and error out.
-pub fn read_packet(stream: &mut impl Read) -> io::Result<Option<Vec<u8>>> {
-    let mut len_bytes = [0u8; 4];
-    match stream.read_exact(&mut len_bytes) {
-        Ok(()) => {}
-        Err(err) if err.kind() == io::ErrorKind::UnexpectedEof => return Ok(None),
-        Err(err) => return Err(err),
-    }
-    let len = u32::from_be_bytes(len_bytes) as usize;
-    if len == 0 || len > MAX_PACKET {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            format!("fabric packet length {len} out of range"),
-        ));
-    }
-    let mut packet = vec![0u8; len];
-    stream.read_exact(&mut packet)?;
-    Ok(Some(packet))
-}
-
 /// Wrap a forwarded IP packet in the Ethernet frame the receiving guest
 /// expects from its gateway.
 pub fn ethernet_frame_for_guest(
@@ -484,25 +455,6 @@ mod tests {
         assert!(peer_socket_path(tmp.path(), 1).exists());
         let lease = allocate_lease(tmp.path()).unwrap();
         assert_eq!(lease.index, 1);
-    }
-
-    #[test]
-    fn packet_codec_round_trips() {
-        let mut wire = Vec::new();
-        write_packet(&mut wire, b"hello fabric").unwrap();
-        let mut reader = wire.as_slice();
-        assert_eq!(
-            read_packet(&mut reader).unwrap().as_deref(),
-            Some(&b"hello fabric"[..])
-        );
-        assert_eq!(read_packet(&mut reader).unwrap(), None); // clean EOF
-    }
-
-    #[test]
-    fn oversized_length_prefix_is_rejected() {
-        let mut wire = Vec::new();
-        wire.extend_from_slice(&(MAX_PACKET as u32 + 1).to_be_bytes());
-        assert!(read_packet(&mut wire.as_slice()).is_err());
     }
 
     #[test]
