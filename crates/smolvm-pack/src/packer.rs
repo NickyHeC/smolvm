@@ -311,11 +311,6 @@ impl Packer {
         self
     }
 
-    /// Get a mutable reference to the manifest.
-    pub fn manifest_mut(&mut self) -> &mut PackManifest {
-        &mut self.manifest
-    }
-
     /// Write the compressed assets and then the manifest JSON into `out`,
     /// after whatever it already holds, taking their CRC-32 as they are
     /// written rather than reading the result back. A checkpoint `stream`

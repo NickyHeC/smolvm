@@ -88,59 +88,6 @@ pub fn sign_with_hypervisor_entitlements(_binary_path: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Check if a binary is signed (macOS only).
-#[cfg(target_os = "macos")]
-pub fn is_signed(binary_path: &Path) -> Result<bool> {
-    let output = Command::new("codesign")
-        .args(["--verify", "--verbose"])
-        .arg(binary_path)
-        .output()?;
-
-    Ok(output.status.success())
-}
-
-/// Check if a binary is signed (always false on non-macOS).
-#[cfg(not(target_os = "macos"))]
-pub fn is_signed(_binary_path: &Path) -> Result<bool> {
-    Ok(false)
-}
-
-/// Get signature information for a binary (macOS only).
-#[cfg(target_os = "macos")]
-pub fn get_signature_info(binary_path: &Path) -> Result<Option<SignatureInfo>> {
-    let output = Command::new("codesign")
-        .args(["--display", "--verbose=2"])
-        .arg(binary_path)
-        .output()?;
-
-    if !output.status.success() {
-        return Ok(None);
-    }
-
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    let is_adhoc = stderr.contains("Signature=adhoc");
-
-    Ok(Some(SignatureInfo {
-        is_adhoc,
-        raw_output: stderr.to_string(),
-    }))
-}
-
-/// Get signature information (always None on non-macOS).
-#[cfg(not(target_os = "macos"))]
-pub fn get_signature_info(_binary_path: &Path) -> Result<Option<SignatureInfo>> {
-    Ok(None)
-}
-
-/// Information about a code signature.
-#[derive(Debug, Clone)]
-pub struct SignatureInfo {
-    /// Whether this is ad-hoc signed.
-    pub is_adhoc: bool,
-    /// Raw codesign output.
-    pub raw_output: String,
-}
-
 // Every test here drives `codesign`, so the whole module is macOS-only —
 // otherwise its imports are unused on other platforms.
 #[cfg(all(test, target_os = "macos"))]

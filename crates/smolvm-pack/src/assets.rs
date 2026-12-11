@@ -1158,24 +1158,6 @@ impl AssetCollector {
         Ok(())
     }
 
-    /// Add an OCI layer from a file path.
-    pub fn add_layer_from_file(&mut self, digest: &str, layer_path: &Path) -> Result<()> {
-        let filename = digest_to_filename(digest)?;
-        let path = format!("layers/{}", filename);
-
-        let dst = self.staging_dir.join(&path);
-        fs::copy(layer_path, &dst)?;
-
-        let metadata = fs::metadata(&dst)?;
-        self.inventory.layers.push(LayerEntry {
-            digest: digest.to_string(),
-            path,
-            size: metadata.len(),
-        });
-
-        Ok(())
-    }
-
     /// Create and collect a pre-formatted ext4 storage template.
     ///
     /// Creates a small sparse ext4 disk image that can be used as a template
@@ -2043,23 +2025,6 @@ pub fn decompress_assets_from_file(compressed_path: &Path, output_dir: &Path) ->
 /// Calculate CRC32 checksum of data.
 pub fn crc32(data: &[u8]) -> u32 {
     crc32fast::hash(data)
-}
-
-/// Calculate CRC32 checksum of a file.
-pub fn crc32_file(path: &Path) -> Result<u32> {
-    let mut file = File::open(path)?;
-    let mut hasher = crc32fast::Hasher::new();
-
-    let mut buf = [0u8; 64 * 1024];
-    loop {
-        let n = file.read(&mut buf)?;
-        if n == 0 {
-            break;
-        }
-        hasher.update(&buf[..n]);
-    }
-
-    Ok(hasher.finalize())
 }
 
 /// Calculate CRC32 checksum of multiple sections of a file.
