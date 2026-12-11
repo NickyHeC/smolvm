@@ -7,8 +7,8 @@ pub(crate) use supervision::same_observation;
 
 use crate::agent::{AgentManager, HostMount, PortMapping, VmResources};
 use crate::api::error::ApiError;
-use crate::api::types::{MachineInfo, MountSpec, PortSpec, ResourceSpec, RestartSpec};
-use crate::config::{RecordState, RestartConfig, RestartPolicy, VmRecord};
+use crate::api::types::{MachineInfo, MountSpec, PortSpec, ResourceSpec};
+use crate::config::{RecordState, RestartConfig, VmRecord};
 use crate::data::resources::{default_microvm_memory_mib, DEFAULT_MICROVM_CPU_COUNT};
 use crate::db::SmolvmDb;
 use parking_lot::RwLock;
@@ -1130,7 +1130,7 @@ impl ApiState {
     /// This prevents race conditions where two concurrent requests try to create
     /// a machine with the same name. The name is reserved until either:
     /// - `complete_machine_registration()` is called (success)
-    /// - `release_machine_reservation()` is called (failure/cleanup)
+    /// - the `ReservationGuard` drops uncompleted (failure/cleanup)
     ///
     /// Returns `Err(Conflict)` if the name is already taken or reserved.
     pub fn reserve_machine_name(&self, name: &str, token: &str) -> Result<(), ApiError> {
@@ -1186,19 +1186,6 @@ impl ApiState {
 
         tracing::debug!(machine = %name, "reserved machine name");
         Ok(())
-    }
-
-    /// Release a machine name reservation.
-    ///
-    /// Call this if machine creation fails after `reserve_machine_name()`.
-    pub fn release_machine_reservation(&self, name: &str, token: &str) {
-        let mut reserved = self.reserved_names.write();
-        if reserved.remove(name) {
-            tracing::debug!(machine = %name, "released machine name reservation");
-        }
-        if let Err(e) = self.db.release_vm_create_reservation(name, token) {
-            tracing::warn!(machine = %name, error = %e, "failed to release DB create reservation");
-        }
     }
 
     /// Complete machine registration after successful creation.
@@ -1385,17 +1372,6 @@ impl ApiState {
     /// List all machine names.
     pub fn list_machine_names(&self) -> Vec<String> {
         self.machines.read().keys().cloned().collect()
-    }
-
-    /// Read authoritative restart policy, including stops by another process.
-    pub fn get_restart_config(&self, name: &str) -> Option<RestartConfig> {
-        match self.db.get_vm(name) {
-            Ok(record) => record.map(|record| record.restart),
-            Err(error) => {
-                tracing::warn!(machine = %name, %error, "cannot read restart policy; refusing automatic restart");
-                None
-            }
-        }
     }
 
     /// Check if a machine process is alive.
@@ -1883,16 +1859,6 @@ impl From<&PortMapping> for PortSpec {
     }
 }
 
-/// Convert multiple MountSpecs to HostMount values.
-///
-/// Returns an error if any mount fails validation.
-pub fn mounts_to_host_mounts(specs: &[MountSpec]) -> Result<Vec<HostMount>, ApiError> {
-    specs
-        .iter()
-        .map(|s| HostMount::try_from(s).map_err(|e| ApiError::BadRequest(e.to_string())))
-        .collect()
-}
-
 /// The refusal for a machine created from a local image path on a server
 /// without a local image directory.
 pub const LOCAL_IMAGES_DISABLED: &str = "local images are disabled on this server; \
@@ -1980,25 +1946,6 @@ pub fn vm_resources_to_spec(res: VmResources) -> ResourceSpec {
         network_backend: res.network_backend,
         guest_subnet: res.guest_subnet,
         disk_volumes: res.disk_volumes,
-    }
-}
-
-/// Convert RestartSpec to RestartConfig.
-pub fn restart_spec_to_config(spec: Option<&RestartSpec>) -> RestartConfig {
-    match spec {
-        Some(spec) => {
-            let policy = spec
-                .policy
-                .as_ref()
-                .and_then(|p| p.parse::<RestartPolicy>().ok())
-                .unwrap_or_default();
-            RestartConfig {
-                policy,
-                max_retries: spec.max_retries.unwrap_or(0),
-                ..Default::default()
-            }
-        }
-        None => RestartConfig::default(),
     }
 }
 
@@ -2134,37 +2081,6 @@ mod tests {
         let path = dir.path().join("test.db");
         let db = SmolvmDb::open_at(&path).unwrap();
         (dir, ApiState::with_db(db))
-    }
-
-    #[test]
-    fn restart_policy_observes_persisted_stop_and_start_transitions() {
-        let (_dir, state) = temp_api_state();
-        let mut record =
-            crate::config::VmRecord::new("restart-policy".into(), 1, 128, vec![], vec![], false);
-        record.restart.policy = crate::config::RestartPolicy::Always;
-        state.db.insert_vm(&record.name, &record).unwrap();
-        assert!(state
-            .get_restart_config(&record.name)
-            .unwrap()
-            .should_restart(None));
-        state
-            .db
-            .update_vm(&record.name, |r| r.restart.user_stopped = true)
-            .unwrap();
-        assert!(!state
-            .get_restart_config(&record.name)
-            .unwrap()
-            .should_restart(None));
-        state
-            .db
-            .update_vm(&record.name, |r| r.restart.user_stopped = false)
-            .unwrap();
-        assert!(state
-            .get_restart_config(&record.name)
-            .unwrap()
-            .should_restart(None));
-        state.db.remove_vm(&record.name).unwrap();
-        assert!(state.get_restart_config(&record.name).is_none());
     }
 
     /// A create dropped before it registers its machine leaves nothing on disk:
