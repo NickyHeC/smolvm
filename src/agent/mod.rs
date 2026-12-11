@@ -129,9 +129,6 @@ pub use manager::{
 };
 pub(crate) use manager::{connect_socket_in, sweep_machine_leftovers};
 
-/// Agent VM name.
-pub const AGENT_VM_NAME: &str = "smolvm-agent";
-
 /// Parse a `WIDTHxHEIGHT` display size (e.g. `"1920x1080"`).
 ///
 /// Returns `None` for absent/blank input so "no display" stays the default —

@@ -24,13 +24,8 @@ use socket2::{Domain, SockAddr, Type};
 use std::ffi::CString;
 #[cfg(unix)]
 use std::os::fd::FromRawFd;
-// `std::os::fd` does not exist on Windows. Keep the `RawFd` name working in
-// signatures on both platforms via a portable alias.
 #[cfg(unix)]
 use std::os::fd::RawFd;
-#[cfg(not(unix))]
-#[allow(dead_code)]
-type RawFd = std::os::raw::c_int;
 use std::path::{Path, PathBuf};
 
 use super::{KrunFunctions, PortMapping, VmResources};

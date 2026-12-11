@@ -1878,13 +1878,6 @@ impl AgentClient {
     // Convenience methods for common pull patterns
     // =========================================================================
 
-    /// Pull an OCI image with default options.
-    ///
-    /// Shorthand for `pull(image, PullOptions::new())`.
-    pub fn pull_simple(&mut self, image: &str) -> Result<ImageInfo> {
-        self.pull(image, PullOptions::new())
-    }
-
     /// Pull without this host's saved registry logins, for a machine whose
     /// image a pack or checkpoint chose.
     pub fn withhold_registry_logins(&mut self) {
@@ -2011,12 +2004,6 @@ impl AgentClient {
             workload_id: workload_id.to_string(),
         })?;
         expect_ok(resp, "cleanup overlay")
-    }
-
-    /// Format the storage disk.
-    pub fn format_storage(&mut self) -> Result<()> {
-        let resp = self.request(&AgentRequest::FormatStorage)?;
-        expect_ok(resp, "format storage")
     }
 
     /// Whether this agent speaks the branch protocol.
@@ -4085,32 +4072,7 @@ impl AgentClient {
     // Streaming Exec
     // ========================================================================
 
-    /// Execute a command with streaming output.
-    ///
-    /// This compatibility wrapper buffers all events before returning. New
-    /// callers that need live output should use `vm_exec_streaming_with`.
-    ///
-    /// Sends a VmExec request with interactive=true, tty=false. Reads
-    /// Stdout/Stderr/Exited responses into a vector and blocks until the
-    /// command finishes — call from a blocking context (e.g.,
-    /// `spawn_blocking`).
-    pub fn vm_exec_streaming(
-        &mut self,
-        command: Vec<String>,
-        env: Vec<(String, String)>,
-        workdir: Option<String>,
-        timeout: Option<Duration>,
-    ) -> Result<Vec<ExecEvent>> {
-        let mut events = Vec::new();
-        self.vm_exec_streaming_with(command, env, workdir, timeout, |event| {
-            events.push(event);
-        })?;
-        Ok(events)
-    }
-
     /// Execute a command with streaming output and handle events as they arrive.
-    ///
-    /// This is the live-output variant of `vm_exec_streaming`.
     pub fn vm_exec_streaming_with<F>(
         &mut self,
         command: Vec<String>,
@@ -4491,11 +4453,9 @@ impl AgentClient {
 ///
 /// The buffered (`Completed`) exec path caps guest output inside the guest at
 /// `smolvm_agent::process::MAX_EXEC_OUTPUT` (11 MiB). The streaming path
-/// relays frames one at a time. Its compatibility wrapper (`vm_exec_streaming`)
-/// buffers events for callers, while the HTTP SSE handler forwards them through
+/// relays frames one at a time, and the HTTP SSE handler forwards them through
 /// a bounded queue. A chatty or infinite guest command (`yes`, `cat /dev/zero`)
-/// still needs a cumulative cap to bound the compatibility wrapper and stop
-/// endless guest output.
+/// still needs a cumulative cap to stop endless guest output.
 ///
 /// We mirror the buffered path's 11 MiB ceiling: once cumulative stdout+stderr
 /// crosses it, we emit a truncation error event and stop relaying (terminating

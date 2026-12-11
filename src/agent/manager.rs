@@ -2904,25 +2904,6 @@ impl AgentManager {
         }
     }
 
-    /// Return consistent (state, pid) for API status responses.
-    ///
-    /// Clears the PID when effective state is `Stopped`, so clients never
-    /// see a stale PID paired with a stopped state.
-    pub fn effective_status(&self) -> (AgentState, Option<i32>) {
-        let inner = self.inner.lock();
-        let state = if inner.state == AgentState::Running && !self.is_process_alive_inner(&inner) {
-            AgentState::Stopped
-        } else {
-            inner.state
-        };
-        let pid = if state == AgentState::Stopped {
-            None
-        } else {
-            inner.child.as_ref().map(|c| c.pid())
-        };
-        (state, pid)
-    }
-
     /// Get the vsock socket path.
     pub fn vsock_socket(&self) -> &Path {
         &self.vsock_socket
@@ -3394,47 +3375,6 @@ impl AgentManager {
         self.inner.lock().mounts.clone()
     }
 
-    /// Check if the given mounts match the currently running agent's mounts.
-    pub fn mounts_match(&self, mounts: &[HostMount]) -> bool {
-        let inner = self.inner.lock();
-        inner.mounts == mounts
-    }
-
-    /// Check if the given resources match the currently running agent's resources.
-    pub fn resources_match(&self, resources: VmResources) -> bool {
-        let inner = self.inner.lock();
-        inner.resources == resources
-    }
-
-    /// Check if the given port mappings match the currently running agent's ports.
-    pub fn ports_match(&self, ports: &[PortMapping]) -> bool {
-        let inner = self.inner.lock();
-        inner.ports == ports
-    }
-
-    /// Ensure the agent is running with the specified mounts.
-    ///
-    /// If the agent is running with different mounts, it will be restarted.
-    pub fn ensure_running_with_mounts(&self, mounts: Vec<HostMount>) -> Result<bool> {
-        self.ensure_running_with_full_config(
-            mounts,
-            Vec::new(),
-            VmResources::default(),
-            Default::default(),
-        )
-    }
-
-    /// Ensure the agent is running with the specified mounts and resources.
-    ///
-    /// If the agent is running with different mounts or resources, it will be restarted.
-    pub fn ensure_running_with_config(
-        &self,
-        mounts: Vec<HostMount>,
-        resources: VmResources,
-    ) -> Result<bool> {
-        self.ensure_running_with_full_config(mounts, Vec::new(), resources, Default::default())
-    }
-
     /// Re-attach this machine's pre-extracted packed layers if the caller did
     /// not already wire them.
     ///
@@ -3653,16 +3593,6 @@ impl AgentManager {
     pub fn start(&self) -> Result<()> {
         self.start_with_full_config(
             Vec::new(),
-            Vec::new(),
-            VmResources::default(),
-            Default::default(),
-        )
-    }
-
-    /// Start the agent VM with specified mounts.
-    pub fn start_with_mounts(&self, mounts: Vec<HostMount>) -> Result<()> {
-        self.start_with_full_config(
-            mounts,
             Vec::new(),
             VmResources::default(),
             Default::default(),
@@ -6184,17 +6114,6 @@ impl AgentManager {
             "shutdown agent",
             "timeout waiting for agent to stop",
         ))
-    }
-
-    /// Check if agent process is still running.
-    pub fn check_alive(&self) -> bool {
-        let mut inner = self.inner.lock();
-
-        if let Some(ref mut child) = inner.child {
-            child.is_running()
-        } else {
-            false
-        }
     }
 
     /// Detach the agent manager, preventing cleanup on drop.
