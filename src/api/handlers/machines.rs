@@ -10030,7 +10030,6 @@ mod tests {
     }
 
     /// Helper to create a test database and API state.
-    #[allow(dead_code)]
     fn setup_test_state() -> (TempDir, Arc<ApiState>) {
         let dir = TempDir::new().expect("failed to create temp dir");
         let db_path = dir.path().join("test.db");
