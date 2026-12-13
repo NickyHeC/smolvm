@@ -92,5 +92,6 @@ v1.38.3 or earlier, stop a dev machine that is not in use.
 -RedirectStandardOutput` and poll `HasExited`. The full measurement and the working pattern are in
 the `install` packet's `references/windows.md`.
 
-A dev machine's disks land in `%LOCALAPPDATA%\smolvm`, or under the `SMOLVM_DATA_DIR` root as
-from v1.38.2 to v1.39.0, and have to be removed by hand. See the `teardown` packet.
+A dev machine's disks land in `%LOCALAPPDATA%\smolvm`, or under the `SMOLVM_DATA_DIR` root
+(`<root>\smolvm` from v1.41.2, `<root>\AppData\Local\smolvm` on earlier releases and on a root that already
+holds it), and have to be removed by hand. See the `teardown` packet.
