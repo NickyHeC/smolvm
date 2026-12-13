@@ -61,9 +61,10 @@ To install without touching an existing one, point `HOME` at a scratch directory
 smolvm uses moves with it on macOS, and on Linux once `XDG_DATA_HOME` and `XDG_CACHE_HOME` are
 unset, since both outrank `HOME` there. Keep that directory shallow on macOS if you use a named
 network (`--network`) or a release before v1.35.4. On Windows `HOME` does not move smolvm's state.
-`SMOLVM_DATA_DIR=<root>` moved it to `<root>\AppData\Local\smolvm` from v1.38.2 to v1.39.0, the
-releases that ran it there, and `--state-dir <root>` did the same on v1.38.3 and v1.39.0. Otherwise it
-stays in `%LOCALAPPDATA%\smolvm`. See `references/layout.md`.
+From vNEXT, `SMOLVM_DATA_DIR=<root>` or `--state-dir <root>` keeps it directly in `<root>\smolvm`, with
+image archives in `<root>\smolvm-image-archives`. Earlier releases put it in `<root>\AppData\Local\smolvm`
+(`SMOLVM_DATA_DIR` from v1.38.2, `--state-dir` from v1.38.3), and a root that already holds that folder
+keeps using it. Otherwise it stays in `%LOCALAPPDATA%\smolvm`. See `references/layout.md`.
 
 Windows does not use this installer. See `references/windows.md`.
 
