@@ -32,6 +32,12 @@ smolvm machine exec --name browser -- base64 /tmp/out.png | base64 -d > out.png
 [`amp-orbs/`](amp-orbs/) runs [Amp](https://ampcode.com)'s self-hosted orbs as
 smol machines, on your own Linux host or on smol cloud.
 
+### Crush
+
+[`crush/`](crush/) runs Charm's [Crush](https://github.com/charmbracelet/crush)
+coding agent with `--yolo` in a machine that reaches only the model provider,
+with the API key kept on the host.
+
 ### Persistent microVMs
 
 ```bash

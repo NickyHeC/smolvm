@@ -1,0 +1,23 @@
+# Crush, Charm's terminal coding agent, in a machine with its own kernel.
+# It runs with --yolo: the machine is the boundary, not Crush's prompts.
+# The setup and what is and is not isolated are in README.md.
+
+image = "alpine:3.22"
+cpus = 2
+memory = 2048
+workdir = "/workspace"
+env = [
+  # Both would call hosts outside the allowlist below.
+  "CRUSH_DISABLE_METRICS=1",
+  "CRUSH_DISABLE_PROVIDER_AUTO_UPDATE=1",
+]
+
+[network]
+allow_hosts = ["api.openai.com"]
+
+# The guest's OPENAI_API_KEY holds a placeholder, and the host puts the real key
+# into requests to api.openai.com only.
+[[network.credentials]]
+name = "openai"
+environment_variable = "OPENAI_API_KEY"
+allowed_hosts = ["api.openai.com"]
