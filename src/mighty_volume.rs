@@ -1531,11 +1531,6 @@ pub fn snapshot_for_branches(source_dir: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Clone one branch from its source's frozen volume snapshot.
-pub fn clone_for_branch(source_dir: &Path, clone_dir: &Path, clone: &str) -> Result<()> {
-    clone_for_branches(source_dir, &[(clone_dir.to_path_buf(), clone)]).map(|_| ())
-}
-
 /// Clone the frozen source once per target. All target startup locks must
 /// be held. Records live outside the VM directories, so prepare these before
 /// publishing any machine to the database.
