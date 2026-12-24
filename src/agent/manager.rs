@@ -1924,10 +1924,13 @@ pub fn state_root() -> PathBuf {
 
 /// `<cache_dir>/smolvm/`: what smolvm can make again.
 pub fn cache_root() -> PathBuf {
-    smolvm_paths::cache_dir()
+    let root = smolvm_paths::cache_dir()
         .or_else(smolvm_paths::data_local_dir)
         .unwrap_or_else(|| PathBuf::from("/tmp"))
-        .join("smolvm")
+        .join("smolvm");
+    #[cfg(all(test, unix))]
+    let root = crate::test_support::away_from_home(root);
+    root
 }
 
 /// Every root holding machines. Each is complete, with the packs, disk bases,

@@ -43,3 +43,26 @@ pub(crate) fn run_in_own_process(here: &str) -> bool {
     );
     false
 }
+
+/// `dir`, or its counterpart in `/tmp` when it is in this user's own home: a
+/// test that sets no home of its own must not make, prune or sweep machines
+/// among the developer's.
+#[cfg(unix)]
+pub(crate) fn away_from_home(dir: std::path::PathBuf) -> std::path::PathBuf {
+    use std::os::unix::ffi::OsStrExt;
+    static HOME: std::sync::OnceLock<Option<std::path::PathBuf>> = std::sync::OnceLock::new();
+    // The account's, which a test cannot have changed as it can `$HOME`.
+    let home = HOME.get_or_init(|| unsafe {
+        let account = libc::getpwuid(libc::geteuid());
+        (!account.is_null()).then(|| {
+            let home = std::ffi::CStr::from_ptr((*account).pw_dir);
+            std::ffi::OsStr::from_bytes(home.to_bytes()).into()
+        })
+    });
+    match home.as_ref().and_then(|home| dir.strip_prefix(home).ok()) {
+        Some(rest) => std::path::Path::new("/tmp")
+            .join(format!("smolvm-tests-{}", unsafe { libc::geteuid() }))
+            .join(rest),
+        None => dir,
+    }
+}
