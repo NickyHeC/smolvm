@@ -3480,6 +3480,19 @@ pub fn prepare_forks(
     .forks)
 }
 
+/// The directories placed for a batch's clones. One still empty when the batch
+/// is done belongs to a clone that was not made, and would decide where a later
+/// machine of that name lives.
+struct PlacedDirs(Vec<PathBuf>);
+
+impl Drop for PlacedDirs {
+    fn drop(&mut self) {
+        for dir in &self.0 {
+            let _ = std::fs::remove_dir(dir);
+        }
+    }
+}
+
 /// Prepare a batch, optionally reusing a proven checkpoint that still belongs
 /// to the exact source process. Invalid or stale hints fall back to a fresh
 /// checkpoint; they can never restore state from a restarted source.
@@ -3507,6 +3520,7 @@ pub(crate) fn prepare_forks_reusing(
 
     let mut names = HashSet::with_capacity(specs.len());
     let mut startup_locks = Vec::with_capacity(specs.len());
+    let mut placed = PlacedDirs(Vec::with_capacity(specs.len()));
     let mut reserved_ports = ReservedPorts::default();
     for spec in specs {
         validate_vm_name(spec.clone, "clone name").map_err(|e| Error::config("clone name", e))?;
@@ -3533,16 +3547,30 @@ pub(crate) fn prepare_forks_reusing(
         // targets: overlapping or reciprocal requests must fail instead of
         // each waiting for a name held by the other. Reserve every target
         // before changing the source or publishing any clone record.
-        let lock = try_lock_fork_source(spec.clone)?.ok_or_else(|| {
-            Error::agent_conflict(
-                "prepare fork",
-                format!(
-                    "machine '{}' has an active lifecycle operation; retry the fork",
-                    spec.clone
-                ),
-            )
-        })?;
-        startup_locks.push(std::sync::Arc::new(lock));
+        let lock = || {
+            try_lock_fork_source(spec.clone)?.ok_or_else(|| {
+                Error::agent_conflict(
+                    "prepare fork",
+                    format!(
+                        "machine '{}' has an active lifecycle operation; retry the fork",
+                        spec.clone
+                    ),
+                )
+            })
+        };
+        let mut lock_held = lock()?;
+        let lock_path = fork_source_lock_path(spec.clone);
+        // A branch lives in its source's root: its disks are layers over the
+        // source's, it runs as the source's uid and leases the source's pack.
+        // Its lock is beside it, so it is taken again there.
+        placed.0.push(
+            crate::agent::place_vm_dir_beside(spec.clone, &vm_data_dir(golden))
+                .map_err(|e| Error::agent("place clone", e.to_string()))?,
+        );
+        if fork_source_lock_path(spec.clone) != lock_path {
+            lock_held = lock()?;
+        }
+        startup_locks.push(std::sync::Arc::new(lock_held));
         for (host, _) in spec.pinned_ports {
             if !reserved_ports.tcp.insert(*host) {
                 return Err(Error::config(

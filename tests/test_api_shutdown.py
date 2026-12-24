@@ -50,7 +50,7 @@ def main():
                 return response.status, json.loads(body) if body else None
 
         def raw_exec(command):
-            path = root / ".cache/smolvm/vms" / hashlib.sha256(name.encode()).hexdigest()[:16]
+            path = root / ".local/share/smolvm/vms" / hashlib.sha256(name.encode()).hexdigest()[:16]
             with socket.socket(socket.AF_UNIX) as stream:
                 stream.settimeout(15)
                 stream.connect(str(path / "agent.sock"))

@@ -1522,7 +1522,7 @@ mod imp {
     /// Evict least recently used seeds while the cache is over `max_bytes`. A seed
     /// is only evicted when no disk image among the machines backs onto it: every
     /// machine, fork generation and paused disk that uses one keeps it.
-    fn prune(root: &Path, max_bytes: u64, keep: &Path) {
+    pub(super) fn prune(root: &Path, max_bytes: u64, keep: &Path) {
         prune_with(root, max_bytes, keep, || {
             let mut found = std::collections::HashSet::new();
             for machines in crate::agent::state_roots() {
@@ -1885,6 +1885,34 @@ mod tests {
             .set_modified(used)
             .unwrap();
         disk
+    }
+
+    /// A machine an earlier version created but never started is in the cache,
+    /// and its first start puts its disk on a seed of the state root.
+    #[test]
+    fn prune_keeps_a_seed_that_a_machine_in_the_cache_uses() {
+        if !crate::test_support::in_own_process!() {
+            return;
+        }
+        let home = tempfile::tempdir().unwrap();
+        let [_, cache] = crate::test_support::two_state_roots(home.path());
+        let root = seed_root();
+        let [used, unused, kept] =
+            ["a", "b", "c"].map(|key| fake_seed(&root, &key.repeat(64), 3600));
+        let backing = used.to_str().unwrap().as_bytes();
+        let mut disk = b"QFI\xfb\0\0\0\x03".to_vec();
+        disk.extend(104u64.to_be_bytes());
+        disk.extend((backing.len() as u32).to_be_bytes());
+        disk.resize(104, 0);
+        disk.extend(backing);
+        let machine = cache.join("vms/aaaa");
+        std::fs::create_dir(&machine).unwrap();
+        std::fs::write(machine.join("storage.qcow2"), disk).unwrap();
+
+        prune(&root, 1, &kept);
+
+        assert!(used.exists());
+        assert!(!unused.exists());
     }
 
     #[test]

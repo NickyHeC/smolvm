@@ -2086,6 +2086,22 @@ fn allocate_vm_uid_unless(
     in_use: impl Fn(u32) -> std::io::Result<bool>,
 ) -> std::io::Result<u32> {
     std::fs::create_dir_all(registry_dir)?;
+    // Uids are the host's, whichever root a machine lives in: allocations in
+    // any of them share the first one's lock and see the others' markers.
+    let mut others: Vec<_> = crate::agent::state_roots()
+        .iter()
+        .map(|root| root.join("uids"))
+        .collect();
+    let mut _shared_lock = None;
+    if let Some(own) = others.iter().position(|registry| registry == registry_dir) {
+        if own > 0 {
+            std::fs::create_dir_all(&others[0])?;
+            _shared_lock = Some(lock_uid_registry(&others[0])?);
+        }
+        others.remove(own);
+    } else {
+        others.clear();
+    }
     let _registry_lock = lock_uid_registry(registry_dir)?;
     let cache = key_dir.join(".vm-uid");
     // Fast path: a cached uid whose marker still belongs to us. The cache is
@@ -2109,18 +2125,25 @@ fn allocate_vm_uid_unless(
     // VM data dirs are the registry's sibling (`<…>/smolvm/uids` ⇄ `…/vms`); a
     // marker only exists after its VM's data dir was created, so "marker present
     // but data dir absent" reliably means deleted, never mid-boot.
-    let vms_dir = registry_dir.parent().map(|p| p.join("vms"));
+    let live = |registry: &std::path::Path, key: &str| {
+        registry
+            .parent()
+            .map(|p| p.join("vms").join(key).exists())
+            .unwrap_or(true)
+    };
     for uid in VM_UID_BASE..VM_UID_BASE.saturating_add(VM_UID_SPAN) {
         let marker = registry_dir.join(uid.to_string());
         if let Some(key) = uid_marker_key(registry_dir, uid) {
-            let live = vms_dir
-                .as_ref()
-                .map(|v| v.join(&key).exists())
-                .unwrap_or(true);
-            if live {
+            if live(registry_dir, &key) {
                 continue; // held by a live VM
             }
             let _ = std::fs::remove_file(&marker); // stale → reclaim below
+        }
+        if others
+            .iter()
+            .any(|other| uid_marker_key(other, uid).is_some_and(|key| live(other, &key)))
+        {
+            continue; // held by a live VM of another root
         }
         // a process left running as the uid would own the machine given it
         if in_use(uid)? {
@@ -7072,6 +7095,31 @@ mod tests {
         std::fs::create_dir_all(&vm).unwrap();
         free_vm_uid(&registry, &vm);
         assert!(!registry.exists(), "unassigned VM has no uid registry");
+    }
+
+    /// A machine of one root running as the uid of one in the other could read
+    /// and write its disks.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_vm_uid_held_in_either_state_root_is_not_given_out_in_the_other() {
+        if !crate::test_support::in_own_process!() {
+            return;
+        }
+        let home = tempfile::tempdir().unwrap();
+        let [state, cache] = crate::test_support::two_state_roots(home.path());
+        let allocate = |root: &std::path::Path, name: &str| {
+            let dir = root.join("vms").join(name);
+            std::fs::create_dir_all(&dir).unwrap();
+            allocate_vm_uid(&root.join("uids"), &dir, name).unwrap()
+        };
+        let old = allocate(&cache, "old");
+        let new = allocate(&state, "new");
+        assert_ne!(new, old);
+        assert!(![old, new].contains(&allocate(&cache, "another")));
+        assert_eq!(allocate(&cache, "old"), old);
+
+        std::fs::remove_dir_all(cache.join("vms/old")).unwrap();
+        assert_eq!(allocate(&state, "next"), old, "a deleted machine's is free");
     }
 
     #[cfg(target_os = "linux")]

@@ -53,6 +53,7 @@ impl VmCreationLease {
         let mut prepared = self.0.prepared.lock();
         if !*prepared {
             self.0.cleanup_files()?;
+            crate::agent::place_vm_dir_beside(self.name(), &self.0.data_dir)?;
             crate::agent::ensure_vm_dir_at(&self.0.data_dir, self.name())?;
             *prepared = true;
         }
@@ -261,7 +262,7 @@ impl SmolvmDb {
         {
             return Err(conflict("invalid creation capability"));
         }
-        let dir = crate::agent::vm_data_dir(name);
+        let dir = crate::agent::vm_cache_root().join(crate::agent::vm_dir_hash(name));
         match dir.symlink_metadata() {
             Ok(metadata) if metadata.file_type().is_symlink() => {
                 return Err(conflict("creation directory cannot be a symlink"))

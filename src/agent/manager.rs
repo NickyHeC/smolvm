@@ -385,18 +385,39 @@ struct AgentInner {
 /// `sockaddr_un.sun_path` limit (~104 bytes) applies to the full socket
 /// path, and a 16-char hash keeps that path bounded.
 ///
-/// Layout: `<cache_dir>/smolvm/vms/<hash16>/`
+/// Layout: `<state root>/vms/<hash16>/`, under [`state_root`]
 ///   - `<hash16>` = first 16 hex chars (8 bytes) of SHA-256 of the name
 ///   - A plaintext `name` file inside the directory records the original
 ///     name. This is load-bearing: [`ensure_vm_dir`] reads it to detect
 ///     hash collisions. External tooling can use it for debugging too.
 ///
-/// **No legacy fallback, no migration**: smolvm is alpha. VMs created under
-/// any older layout scheme are not readable by this version — users recreate
-/// them. Dual-path support would silently expire VMs when their legacy
-/// name-path exceeds the kernel socket budget, so we don't offer it.
+/// A machine an earlier version made is found where it is, in the cache
+/// ([`state_roots`]). Older naming schemes (by name rather than hash) are not
+/// read: users recreate those machines, since a name-path can exceed the
+/// kernel socket budget.
 pub fn vm_data_dir(name: &str) -> PathBuf {
-    vm_cache_root().join(vm_dir_hash(name))
+    let hash = vm_dir_hash(name);
+    state_roots()
+        .iter()
+        .map(|root| root.join("vms").join(&hash))
+        .find(|dir| dir.is_dir())
+        .unwrap_or_else(|| vm_cache_root().join(hash))
+}
+
+/// Have `name`, a machine about to be made, live beside the machine at
+/// `beside`, dropping what an unfinished one of that name left in another
+/// root. The caller holds `name`'s lock.
+pub(crate) fn place_vm_dir_beside(name: &str, beside: &Path) -> std::io::Result<PathBuf> {
+    let dir = beside.with_file_name(vm_dir_hash(name));
+    let found = vm_data_dir(name);
+    if found != dir {
+        if found.is_dir() {
+            smolvm_pack::extract::force_detach_layers_volume(&found.join("pack"));
+            std::fs::remove_dir_all(found)?;
+        }
+        std::fs::create_dir_all(&dir)?;
+    }
+    Ok(dir)
 }
 
 /// Whether the VM named `name` is running as a branch source: what its running
@@ -1917,12 +1938,22 @@ fn read_sample_file(path: &Path) -> Option<String> {
     String::from_utf8(crate::nofollow::read_file(path, MAX_SAMPLE_FILE_BYTES).ok()?).ok()
 }
 
-/// `<cache_dir>/smolvm/`: the machines, and the stores their disks are built on.
+/// `<data_local_dir>/smolvm/`, beside the database: the machines, and the
+/// stores their disks are built on. None of it can be made again, so none of
+/// it is in the cache directory, which people and cleanup tools empty.
 pub fn state_root() -> PathBuf {
-    cache_root()
+    let root = smolvm_paths::data_local_dir()
+        .or_else(smolvm_paths::data_dir)
+        .or_else(smolvm_paths::cache_dir)
+        .unwrap_or_else(|| PathBuf::from("/tmp"))
+        .join("smolvm");
+    #[cfg(all(test, unix))]
+    let root = crate::test_support::away_from_home(root);
+    root
 }
 
-/// `<cache_dir>/smolvm/`: what smolvm can make again.
+/// `<cache_dir>/smolvm/`: what smolvm can make again. Also the machines made
+/// before they moved to [`state_root`].
 pub fn cache_root() -> PathBuf {
     let root = smolvm_paths::cache_dir()
         .or_else(smolvm_paths::data_local_dir)
@@ -1933,15 +1964,34 @@ pub fn cache_root() -> PathBuf {
     root
 }
 
-/// Every root holding machines. Each is complete, with the packs, disk bases,
-/// uid registry and disk grants of its own machines beside them, so whatever
-/// prunes or looks up one of those does it per root.
+/// Every root holding machines: [`state_root`], then [`cache_root`] while it
+/// has machines an earlier version made. Those stay there until they are
+/// deleted: their disks name each other by absolute path, and one still
+/// running opens those paths again to be branched or checkpointed.
+///
+/// Each root is complete, with the packs, disk bases, uid registry and disk
+/// grants of its own machines beside them, so whatever prunes or looks up one
+/// of those does it per root.
 pub fn state_roots() -> Vec<PathBuf> {
-    vec![state_root()]
+    let mut roots = vec![state_root()];
+    let earlier = cache_root();
+    if earlier != roots[0] && earlier.join("vms").is_dir() {
+        roots.push(earlier);
+    }
+    roots
 }
 
-/// The one of [`state_roots`] whose machines `path` is among.
-pub fn state_root_of(_path: &Path) -> PathBuf {
+/// The one of [`state_roots`] whose machines `path` is among, else
+/// [`state_root`], where everything new goes.
+pub fn state_root_of(path: &Path) -> PathBuf {
+    let real = |path: &Path| path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+    for earlier in state_roots().split_off(1) {
+        let vms = earlier.join("vms");
+        // A layer may be named through a descriptor or a symlinked home.
+        if path.starts_with(&vms) || real(path).starts_with(real(&vms)) {
+            return earlier;
+        }
+    }
     state_root()
 }
 
@@ -7650,6 +7700,42 @@ mod tests {
             boot_failure_reason(None, None, None),
             "agent process exited during startup"
         );
+    }
+
+    /// The disks of a machine made in the cache name others there by absolute
+    /// path, so it is used where it is, with the stores beside it; anything new
+    /// made in the cache would be lost with it.
+    #[cfg(unix)]
+    #[test]
+    fn a_machine_in_the_cache_is_used_there_and_none_is_made_there() {
+        if !crate::test_support::in_own_process!() {
+            return;
+        }
+        let home = tempfile::tempdir().unwrap();
+        let [state, cache] = crate::test_support::two_state_roots(home.path());
+        let old = cache.join("vms").join(vm_dir_hash("old"));
+        std::fs::create_dir(&old).unwrap();
+        assert_eq!(vm_data_dir("old"), old);
+        assert_eq!(
+            vm_data_dir("new"),
+            state.join("vms").join(vm_dir_hash("new"))
+        );
+        for (name, root) in [("old", &cache), ("new", &state)] {
+            let dir = vm_data_dir(name);
+            assert_eq!(vm_uid_registry_dir(&dir), root.join("uids"));
+            assert_eq!(shared_pack_root_of(&dir), root.join("vms/_shared"));
+        }
+
+        // A branch layers its disks over its source's.
+        let branch = place_vm_dir_beside("branch", &old).unwrap();
+        assert_eq!(branch.parent(), old.parent());
+        assert_eq!(vm_data_dir("branch"), branch);
+
+        // Nor does what a machine left there bring a new one of its name back.
+        let db = crate::db::SmolvmDb::open_at(&home.path().join("db")).unwrap();
+        let _lease = crate::db::VmCreationLease::reserve(db, "branch").unwrap();
+        assert!(vm_data_dir("branch").starts_with(&state));
+        assert!(!branch.exists());
     }
 
     #[test]

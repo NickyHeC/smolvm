@@ -44,6 +44,22 @@ pub(crate) fn run_in_own_process(here: &str) -> bool {
     false
 }
 
+/// Give this process, one of its own ([`in_own_process!`]), an empty home, and
+/// return the state root and the cache root in it, both holding machines.
+#[cfg(unix)]
+pub(crate) fn two_state_roots(home: &std::path::Path) -> [std::path::PathBuf; 2] {
+    std::env::set_var("HOME", home);
+    std::env::remove_var("XDG_DATA_HOME");
+    std::env::remove_var("XDG_CACHE_HOME");
+    let roots = [crate::agent::state_root(), crate::agent::cache_root()];
+    for root in &roots {
+        assert!(root.starts_with(home));
+        std::fs::create_dir_all(root.join("vms")).unwrap();
+    }
+    assert_eq!(crate::agent::state_roots(), roots);
+    roots
+}
+
 /// `dir`, or its counterpart in `/tmp` when it is in this user's own home: a
 /// test that sets no home of its own must not make, prune or sweep machines
 /// among the developer's.

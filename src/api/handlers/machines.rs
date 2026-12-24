@@ -11,7 +11,7 @@
 //! limit (104 bytes on macOS, 108 on Linux). The full socket path is:
 //!
 //! ```text
-//! ~/Library/Caches/smolvm/vms/{name}/agent.sock
+//! ~/Library/Application Support/smolvm/vms/<hash16>/agent.sock
 //! ```
 //!
 //! Maximum usable name length therefore depends on the user's home directory.

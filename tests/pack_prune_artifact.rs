@@ -23,11 +23,13 @@ fn artifact_prune_removes_the_extraction_and_keeps_daemon_disks_and_libs() {
     let checksum = format!("{:08x}", footer.checksum);
 
     let cache = temp.path().join("cache");
-    let shared_root = cache.join("smolvm/vms/_shared");
-    let shared = shared_root.join(&checksum);
-    let other_shared = shared_root.join("00000000");
-    write_file(&shared.join("layers/data"));
-    write_file(&other_shared.join("layers/data"));
+    // Machines an earlier version made keep their packs in the cache.
+    let data = temp.path().join("data");
+    let shared = [&data, &cache].map(|root| root.join("smolvm/vms/_shared"));
+    for root in &shared {
+        write_file(&root.join(&checksum).join("layers/data"));
+        write_file(&root.join("00000000/layers/data"));
+    }
     // More entries than the default --keep, so a prune of this cache would reach them.
     let daemon_disks: Vec<PathBuf> = std::iter::once(checksum.clone())
         .chain((1..=6).map(|n| format!("0000000{n}")))
@@ -44,13 +46,16 @@ fn artifact_prune_removes_the_extraction_and_keeps_daemon_disks_and_libs() {
         .arg(&artifact)
         .env("HOME", temp.path())
         .env("XDG_CACHE_HOME", &cache)
+        .env("XDG_DATA_HOME", &data)
         .output()
         .unwrap();
 
     let error = String::from_utf8_lossy(&result.stderr);
     assert!(result.status.success(), "{error}");
-    assert!(!shared.exists());
-    assert!(other_shared.exists());
+    for root in &shared {
+        assert!(!root.join(&checksum).exists());
+        assert!(root.join("00000000").exists());
+    }
     for kept in daemon_disks.iter().chain(&libs) {
         assert!(kept.exists(), "{}", kept.display());
     }

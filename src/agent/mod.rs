@@ -129,7 +129,9 @@ pub use manager::{
     EgressDenial, EgressFlowSummary, EgressSignal, GuestPressure, PressureStall,
     EGRESS_TELEMETRY_FILE, MAX_CONSOLE_LOG_READ, SHARED_PACK_POINTER,
 };
-pub(crate) use manager::{connect_socket_in, shared_pack_root_of, sweep_machine_leftovers};
+pub(crate) use manager::{
+    connect_socket_in, place_vm_dir_beside, shared_pack_root_of, sweep_machine_leftovers,
+};
 
 /// Agent VM name.
 pub const AGENT_VM_NAME: &str = "smolvm-agent";

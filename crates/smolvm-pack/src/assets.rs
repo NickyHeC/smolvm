@@ -672,15 +672,16 @@ pub fn add_template_root(dir: PathBuf) {
 /// Expand `compressed` into a sparse file and return the expanded path.
 ///
 /// Written next to the archive when that directory is writable, otherwise into
-/// the user cache — the read-only case is the normal one for Nix and any other
-/// immutable store. The result is reused on later runs: the plain-file lookup
-/// above finds it first, so expansion happens once per install.
+/// the user's data directory: the read-only case is the normal one for Nix and
+/// any other immutable store, and machine disks are layers over the result. It
+/// is reused on later runs: the plain-file lookup above finds it first, so
+/// expansion happens once per install.
 fn expand_template(compressed: &Path, filename: &str) -> std::io::Result<PathBuf> {
     let beside = compressed.parent().map(|d| d.join(filename));
-    let cached = smolvm_paths::cache_dir().map(|c| c.join("smolvm").join(filename));
+    let kept = smolvm_paths::data_local_dir().map(|d| d.join("smolvm").join(filename));
 
     let mut last_err = None;
-    for dest in [beside, cached].into_iter().flatten() {
+    for dest in [beside, kept].into_iter().flatten() {
         if dest.exists() {
             return Ok(dest);
         }

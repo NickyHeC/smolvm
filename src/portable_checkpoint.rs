@@ -1781,8 +1781,8 @@ fn staging_root(options: &CaptureOptions) -> Result<PathBuf> {
         .staging_dir
         .clone()
         .or_else(|| std::env::var_os("SMOLVM_PACK_STAGING").map(PathBuf::from))
-        .or_else(|| smolvm_paths::cache_dir().map(|cache| cache.join("smolvm")))
-        .unwrap_or_else(std::env::temp_dir);
+        // On the machines' filesystem: disks are linked in, the result renamed out.
+        .unwrap_or_else(crate::agent::state_root);
     std::fs::create_dir_all(&root)
         .map_err(|error| Error::agent("create checkpoint staging root", error.to_string()))?;
     Ok(root)
@@ -1799,11 +1799,13 @@ const ABANDONED_SCRATCH_AGE: std::time::Duration = std::time::Duration::from_sec
 /// [`ABANDONED_SCRATCH_AGE`] go, so a capture another process is running now
 /// keeps its scratch. Returns how many were removed.
 pub fn sweep_abandoned_checkpoint_scratch() -> usize {
-    let root = std::env::var_os("SMOLVM_PACK_STAGING")
-        .map(PathBuf::from)
-        .or_else(|| smolvm_paths::cache_dir().map(|cache| cache.join("smolvm")));
+    // API transfers are staged in the cache, captures beside the machines.
+    let roots = match std::env::var_os("SMOLVM_PACK_STAGING") {
+        Some(root) => vec![PathBuf::from(root)],
+        None => vec![crate::agent::state_root(), crate::agent::cache_root()],
+    };
     let mut removed = 0;
-    if let Some(root) = root {
+    for root in roots {
         removed += sweep_abandoned_scratch_in(
             &root,
             &["checkpoint-staging-", "checkpoint-transfer-"],

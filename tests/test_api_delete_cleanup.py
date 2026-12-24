@@ -67,9 +67,9 @@ class Campaign:
             # SMOLVM_DATA_DIR is Linux-only. Configure a private home only for
             # the child server; never modify the test runner's environment.
             self.env["HOME"] = str(self.root / "data")
-            self.machine_root = self.root / "data/Library/Caches/smolvm/vms"
+            self.machine_root = self.root / "data/Library/Application Support/smolvm/vms"
         else:
-            self.machine_root = self.root / "data/.cache/smolvm/vms"
+            self.machine_root = self.root / "data/.local/share/smolvm/vms"
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
             self.env["SMOLVM_GUEST_ROLLOUT_HOST_PORT"] = str(sock.getsockname()[1])

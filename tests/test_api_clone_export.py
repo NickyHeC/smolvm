@@ -51,7 +51,7 @@ def main():
         execute(child, "echo child >/root/export-witness; rm /root/delete-in-child; "
                       "echo workspace >/workspace/export-witness")
         call("POST", "/" + child + "/stop")
-        disk = (data_dir / ".cache/smolvm/vms" /
+        disk = (data_dir / ".local/share/smolvm/vms" /
                 hashlib.sha256(child.encode()).hexdigest()[:16] / "storage.qcow2")
 
         def digest():

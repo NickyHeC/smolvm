@@ -7,7 +7,7 @@
 //! # Storage Locations
 //!
 //! - Default VM: `~/Library/Application Support/smolvm/storage.raw` (macOS)
-//! - Named VMs: `~/Library/Caches/smolvm/vms/{name}/storage.raw` (macOS)
+//! - Named VMs: `~/Library/Application Support/smolvm/vms/<hash16>/storage.raw` (macOS)
 //!
 //! # Architecture
 //!

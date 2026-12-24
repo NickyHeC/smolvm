@@ -752,7 +752,8 @@ impl ExportVm {
                 .unwrap_or_default()
                 .as_nanos()
         );
-        let data_dir = vm_data_dir(&scratch_name);
+        // Beside the source, whose uid and pack lease it takes.
+        let data_dir = crate::agent::place_vm_dir_beside(&scratch_name, source_vm_dir)?;
 
         // Size the helper's disk from the source rather than taking the default
         // a fresh machine gets: a large export filled that fixed disk mid-pull
@@ -1096,7 +1097,9 @@ fn disk_virtual_size(path: &Path, format: DiskFormat) -> Option<u64> {
 /// space rather than for its own reason. Creator death alone is insufficient:
 /// the helper can outlive its creator and still have these disks open.
 fn reap_stale_export_scratch() {
-    reap_stale_export_scratch_in(&crate::agent::vm_cache_root());
+    for root in crate::agent::state_roots() {
+        reap_stale_export_scratch_in(&root.join("vms"));
+    }
 }
 
 const EXPORT_SCRATCH_MARKER: &str = ".export-scratch";

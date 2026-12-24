@@ -62,7 +62,7 @@ create() {
 echo "[*] creating e2e-a"
 [ "$(create e2e-a)" = "200" ] && ok "create e2e-a 200" || bad "create e2e-a !=200"
 
-# Layout: SMOLVM_DATA_DIR becomes $HOME, so the store is $HOME/.cache/smolvm/vms.
+# Layout: SMOLVM_DATA_DIR becomes $HOME, so the store is $HOME/.local/share/smolvm/vms.
 VMS_ROOT="$(find "$DATA_DIR" -type d -path '*/smolvm/vms' | head -1)"
 SHARED_ROOT="$VMS_ROOT/_shared"
 [ -d "$SHARED_ROOT" ] && ok "shared root exists: $SHARED_ROOT" || bad "no shared root (vms=$VMS_ROOT)"

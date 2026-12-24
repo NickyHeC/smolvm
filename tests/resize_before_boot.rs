@@ -62,24 +62,19 @@ impl Fixture {
         );
         output
     }
-    fn db(&self) -> SmolvmDb {
-        let base = if cfg!(target_os = "macos") {
-            "Library/Application Support"
+    fn state(&self) -> PathBuf {
+        self.root.path().join(if cfg!(target_os = "macos") {
+            "Library/Application Support/smolvm"
         } else {
-            ".local/share"
-        };
-        SmolvmDb::open_at(&self.root.path().join(base).join("smolvm/server/smolvm.db")).unwrap()
+            ".local/share/smolvm"
+        })
+    }
+    fn db(&self) -> SmolvmDb {
+        SmolvmDb::open_at(&self.state().join("server/smolvm.db")).unwrap()
     }
     fn disks(&self) -> PathBuf {
-        let base = if cfg!(target_os = "macos") {
-            "Library/Caches"
-        } else {
-            ".cache"
-        };
-        self.root
-            .path()
-            .join(base)
-            .join("smolvm/vms")
+        self.state()
+            .join("vms")
             .join(smolvm::agent::vm_dir_hash(NAME))
     }
     fn assert_disks_unallocated(&self) {

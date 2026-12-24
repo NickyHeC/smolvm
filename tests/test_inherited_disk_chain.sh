@@ -77,7 +77,7 @@ if ! test -S "$root/api.sock"; then
     cat "$root/server.log" >&2
     exit 1
 fi
-python3 - "$SMOLVM_DATA_DIR/.cache/smolvm/vms" "$root/api.sock" "${owned_names[@]}" <<'PY'
+python3 - "$SMOLVM_DATA_DIR/.local/share/smolvm/vms" "$root/api.sock" "${owned_names[@]}" <<'PY'
 import hashlib
 import json
 import pathlib

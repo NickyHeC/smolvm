@@ -80,7 +80,7 @@ fn format_boot_log(level: &str, msg: &str) -> String {
 /// These timing lines (`boot agent_entry`, `mounts_done`, `rootfs_done`, etc.)
 /// are intentionally permanent support logs — they are not gated on RUST_LOG
 /// because they run before the tracing subscriber exists. Output goes only to
-/// `agent-console.log` (readable via `~/Library/Caches/smolvm/vms/<id>/`) and
+/// `agent-console.log` (in the directory `machine data-dir` prints) and
 /// the in-VM kernel ring buffer, neither of which is visible to end users in
 /// normal operation.
 fn boot_log(level: &str, msg: &str) {
