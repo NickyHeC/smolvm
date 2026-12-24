@@ -19,7 +19,26 @@ use std::path::{Path, PathBuf};
 
 /// The node's checkpoint store.
 pub fn node_store() -> PathBuf {
-    crate::agent::vm_cache_root().join("checkpoint-store")
+    store_in(&crate::agent::state_root())
+}
+
+/// The store beside the machine or extraction at `path`, which reads its lazy
+/// disks from there.
+#[cfg(unix)]
+pub(crate) fn store_of(path: &Path) -> PathBuf {
+    store_in(&crate::agent::state_root_of(path))
+}
+
+/// Every root's store ([`crate::agent::state_roots`]), [`node_store`] first.
+pub fn node_stores() -> Vec<PathBuf> {
+    crate::agent::state_roots()
+        .iter()
+        .map(|root| store_in(root))
+        .collect()
+}
+
+fn store_in(root: &Path) -> PathBuf {
+    root.join("vms").join("checkpoint-store")
 }
 
 fn published_dir(store: &Path) -> PathBuf {
@@ -652,8 +671,14 @@ impl Drop for ImportSource {
 /// at serve start, before any import of this process begins.
 #[cfg(unix)]
 pub fn resume_interrupted_imports() {
-    let store = node_store();
-    let Ok(entries) = std::fs::read_dir(published_dir(&store)) else {
+    for store in node_stores() {
+        resume_interrupted_imports_in(&store);
+    }
+}
+
+#[cfg(unix)]
+fn resume_interrupted_imports_in(store: &Path) {
+    let Ok(entries) = std::fs::read_dir(published_dir(store)) else {
         return;
     };
     for entry in entries.flatten() {
@@ -666,12 +691,12 @@ pub fn resume_interrupted_imports() {
             .and_then(|name| name.to_str())
             .and_then(|name| name.strip_suffix(".checkpoint"))
             .map(str::to_owned);
-        let record = id.as_deref().map(|id| import_source(&store, id));
+        let record = id.as_deref().map(|id| import_source(store, id));
         let source = record.as_deref().and_then(recorded_import_source);
         match (id, source) {
             (Some(id), Some(source)) => {
                 tracing::warn!(directory = %directory.display(), "resuming a checkpoint import a restart interrupted");
-                let store = store.clone();
+                let store = store.to_owned();
                 std::thread::spawn(move || resume_import(&store, &id, &directory, &source));
             }
             (id, _) => match std::fs::write(directory.join(store::IMPORT_FAILED), b"1\n") {
@@ -679,7 +704,7 @@ pub fn resume_interrupted_imports() {
                     if let Some(id) = id {
                         drop(ImportSource {
                             artifact: None,
-                            store: store.clone(),
+                            store: store.to_owned(),
                             id,
                         });
                     }

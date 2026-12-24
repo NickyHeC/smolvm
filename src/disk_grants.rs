@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 /// record shows up as a refusal from the next walk, never as a failure here.
 pub fn record(layer: &Path, backing: &Path) {
     #[cfg(target_os = "linux")]
-    if let Some(root) = enforced_grants() {
+    if let Some(root) = enforced_grants(layer) {
         if let Err(error) = imp::record_in(&root, layer, backing) {
             tracing::warn!(
                 layer = %layer.display(),
@@ -39,7 +39,7 @@ pub fn record(layer: &Path, backing: &Path) {
 /// just written or rebased.
 pub fn record_named(layer: &Path) {
     #[cfg(target_os = "linux")]
-    if let Some(root) = enforced_grants() {
+    if let Some(root) = enforced_grants(layer) {
         // One descriptor for the name it reads and the identity it records,
         // never through a link left at the layer's name: a grant is minted
         // for exactly the file whose header was read.
@@ -59,7 +59,7 @@ pub fn record_named(layer: &Path) {
 /// `previous` is the metadata of the layer at `target`, taken before the rename.
 pub fn expect_replacement(previous: &std::fs::Metadata, target: &Path, staged: &std::fs::File) {
     #[cfg(target_os = "linux")]
-    if let Some(root) = enforced_grants() {
+    if let Some(root) = enforced_grants(target) {
         if let Err(error) = imp::expect_replacement_in(&root, previous, target, staged) {
             tracing::warn!(%error, "could not have disk backing grants admit a layer's replacement");
         }
@@ -75,7 +75,7 @@ pub fn expect_replacement(previous: &std::fs::Metadata, target: &Path, staged: &
 /// `previous` is the replaced layer's metadata, taken before the rename.
 pub fn rebind_backing(previous: &std::fs::Metadata, replacement: &Path) {
     #[cfg(target_os = "linux")]
-    if let Some(root) = enforced_grants() {
+    if let Some(root) = enforced_grants(replacement) {
         match imp::rebind_in(&root, previous, replacement) {
             Ok(0) => {}
             Ok(rebound) => tracing::debug!(
@@ -313,21 +313,22 @@ pub(crate) fn enforce_on_this_thread(root: Option<PathBuf>) {
     TEST_GRANTS.with(|grants| *grants.borrow_mut() = root);
 }
 
-/// The grants a walk enforces, or `None` where nothing is enforced.
+/// The grants a walk of `layer`'s chain enforces, or `None` where nothing is
+/// enforced.
 #[cfg(target_os = "linux")]
-fn enforced_grants() -> Option<PathBuf> {
+fn enforced_grants(layer: &Path) -> Option<PathBuf> {
     #[cfg(test)]
     if let Some(root) = TEST_GRANTS.with(|grants| grants.borrow().clone()) {
         return Some(root);
     }
-    crate::process::vm_uid_drop_active().then(grants_root)
+    crate::process::vm_uid_drop_active().then(|| grants_root(layer))
 }
 
 fn admit(top: &Path, owner: Option<u32>, site: &str, chain: bool) -> crate::Result<Admitted> {
     #[cfg(target_os = "linux")]
-    if let Some(root) = enforced_grants() {
-        if chain && !imp::backfilled(&root) && root == grants_root() {
-            reconcile();
+    if let Some(root) = enforced_grants(top) {
+        if chain && !imp::backfilled(&root) && root == grants_root(top) {
+            reconcile_root(&crate::agent::state_root_of(top));
         }
         return match imp::admit_in(&root, top, owner, chain) {
             Ok(None) => Ok(Admitted::unchecked()),
@@ -376,22 +377,30 @@ pub fn machine_owner(dir: &Path) -> Option<u32> {
 pub fn reconcile() {
     #[cfg(target_os = "linux")]
     if crate::process::vm_uid_drop_active() {
-        match imp::reconcile_in(&grants_root(), &crate::agent::vm_cache_root()) {
-            Ok((recorded, dropped)) => {
-                tracing::info!(recorded, dropped, "disk backing grants reconciled")
-            }
-            Err(error) => tracing::warn!(%error, "could not reconcile disk backing grants"),
+        for root in crate::agent::state_roots() {
+            reconcile_root(&root);
         }
     }
 }
 
-/// `<cache_dir>/smolvm/disk-grants/`, a root-only sibling of the VM data
-/// dirs that no VMM can reach.
-pub fn grants_root() -> PathBuf {
-    crate::agent::vm_cache_root()
-        .parent()
-        .map(|smolvm| smolvm.join("disk-grants"))
-        .unwrap_or_else(|| PathBuf::from("/tmp/smolvm-disk-grants"))
+#[cfg(target_os = "linux")]
+fn reconcile_root(root: &Path) {
+    match imp::reconcile_in(&root.join(GRANTS_DIR), &root.join("vms")) {
+        Ok((recorded, dropped)) => {
+            tracing::info!(recorded, dropped, "disk backing grants reconciled")
+        }
+        Err(error) => tracing::warn!(%error, "could not reconcile disk backing grants"),
+    }
+}
+
+#[cfg(target_os = "linux")]
+const GRANTS_DIR: &str = "disk-grants";
+
+/// `disk-grants/` in the state root holding `layer`, a root-only sibling of
+/// the VM data dirs that no VMM can reach.
+#[cfg(target_os = "linux")]
+fn grants_root(layer: &Path) -> PathBuf {
+    crate::agent::state_root_of(layer).join(GRANTS_DIR)
 }
 
 #[cfg(target_os = "linux")]

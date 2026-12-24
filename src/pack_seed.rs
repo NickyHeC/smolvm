@@ -535,8 +535,10 @@ mod imp {
                 }
             }
         }
-        for entry in fs::read_dir(crate::agent::vm_cache_root())
-            .map_err(fail)?
+        for entry in crate::agent::state_roots()
+            .iter()
+            .filter_map(|root| fs::read_dir(root.join("vms")).ok())
+            .flatten()
             .flatten()
         {
             if !entry.file_type().is_ok_and(|kind| kind.is_dir()) {

@@ -247,7 +247,7 @@ pub fn materialize_memory(
 
 /// The stored checkpoint shared extraction `tree` was materialized from.
 pub fn tree_source(tree: &Path) -> Option<PathBuf> {
-    crate::checkpoint_delta::verified_tree_source(&crate::checkpoint_delta::node_store(), tree)
+    crate::checkpoint_delta::verified_tree_source(&crate::checkpoint_delta::store_of(tree), tree)
 }
 
 /// Which stored checkpoint a machine's lazy disks read, kept root-only.
@@ -473,7 +473,7 @@ pub fn lazy_disks(dir: &Path) -> io::Result<Vec<PathBuf>> {
 /// Make every lazy disk in machine directory `dir` an ordinary, complete file:
 /// wait for the VMM serving it to fill it, or fill it when none does.
 pub fn settle(dir: &Path) -> crate::Result<()> {
-    settle_in(&crate::checkpoint_delta::node_store(), dir)
+    settle_in(&crate::checkpoint_delta::store_of(dir), dir)
 }
 
 fn settle_in(store: &Path, dir: &Path) -> crate::Result<()> {

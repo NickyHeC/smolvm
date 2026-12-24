@@ -7,7 +7,8 @@
 //! machine creation remains concurrent because publishers take a shared lock.
 
 use crate::agent::{
-    shared_pack_cache_root, shared_pack_pointer_path, vm_cache_root, SHARED_PACK_POINTER,
+    shared_pack_cache_root, shared_pack_pointer_path, shared_pack_root_of, state_root_of,
+    state_roots, vm_cache_root, SHARED_PACK_POINTER,
 };
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -50,6 +51,37 @@ pub struct ArtifactCachePruneReport {
     pub referenced_entries: usize,
 }
 
+/// The machines directory of the state root holding `path`.
+fn vm_root_of(path: &Path) -> PathBuf {
+    state_root_of(path).join("vms")
+}
+
+/// Run `prune` on every root holding machines, each with its own leases, and
+/// report them as one.
+fn in_every_root(
+    prune: impl Fn(&Path) -> io::Result<ArtifactCachePruneReport>,
+) -> io::Result<ArtifactCachePruneReport> {
+    let mut report = None;
+    for root in state_roots() {
+        report = merge_reports(report, Some(prune(&root.join("vms"))?));
+    }
+    report.ok_or_else(|| io::Error::other("no machine root"))
+}
+
+fn merge_reports(
+    all: Option<ArtifactCachePruneReport>,
+    more: Option<ArtifactCachePruneReport>,
+) -> Option<ArtifactCachePruneReport> {
+    match (all, more) {
+        (Some(mut all), Some(more)) => {
+            all.entries.extend(more.entries);
+            all.referenced_entries += more.referenced_entries;
+            Some(all)
+        }
+        (all, more) => all.or(more),
+    }
+}
+
 struct ArtifactCacheLock(fs::File);
 
 /// Keep pruning and another publisher out while replacing a verified cache file.
@@ -59,7 +91,8 @@ pub(crate) struct CheckpointEntryLock {
 }
 
 pub(crate) fn lock_checkpoint_entry(shared_dir: &Path) -> io::Result<Option<CheckpointEntryLock>> {
-    lock_checkpoint_entry_in(&vm_cache_root(), &shared_pack_cache_root(), shared_dir)
+    let shared_root = shared_pack_root_of(shared_dir);
+    lock_checkpoint_entry_in(&vm_root_of(shared_dir), &shared_root, shared_dir)
 }
 
 fn lock_checkpoint_entry_in(
@@ -340,8 +373,8 @@ pub fn materialize_shared_pack_lease_with_options(
     debug: bool,
     options: smolvm_pack::extract::SharedExtractOptions,
 ) -> io::Result<SharedPackLease> {
-    let vm_root = vm_cache_root();
-    let shared_root = shared_pack_cache_root();
+    let vm_root = vm_root_of(machine_layers_dir);
+    let shared_root = shared_pack_root_of(machine_layers_dir);
     let _lock = lock_artifact_cache(&vm_root, false)?;
     let shared_dir = smolvm_pack::extract::extract_sidecar_shared_with_options(
         sidecar_path,
@@ -554,8 +587,8 @@ pub fn copy_shared_pack_lease(
     golden_layers_dir: &Path,
     clone_layers_dir: &Path,
 ) -> io::Result<Option<SharedPackLease>> {
-    let vm_root = vm_cache_root();
-    let shared_root = shared_pack_cache_root();
+    let vm_root = vm_root_of(golden_layers_dir);
+    let shared_root = shared_pack_root_of(golden_layers_dir);
     copy_shared_pack_lease_in(&vm_root, &shared_root, golden_layers_dir, clone_layers_dir)
 }
 
@@ -590,7 +623,7 @@ pub(crate) fn validate_cow_lease(
         machine_dir,
         shared_dir,
         artifact_sha256,
-        &shared_pack_cache_root(),
+        &shared_pack_root_of(machine_dir),
     )
 }
 
@@ -1033,7 +1066,7 @@ fn prune_selected_in(
 /// machine lease is retained in addition to that count. With `dry_run`, the
 /// returned report describes the selection without changing the filesystem.
 pub fn prune_artifact_caches(keep: usize, dry_run: bool) -> io::Result<ArtifactCachePruneReport> {
-    prune_artifact_caches_in(&vm_cache_root(), keep, dry_run)
+    in_every_root(|vms| prune_artifact_caches_in(vms, keep, dry_run))
 }
 
 /// Prune the one artifact extracted at `_shared/<checksum>`, with its COW bases.
@@ -1041,7 +1074,7 @@ pub fn prune_artifact_caches(keep: usize, dry_run: bool) -> io::Result<ArtifactC
 /// An artifact a machine references is retained and counted in
 /// `referenced_entries`, as in [`prune_artifact_caches`].
 pub fn prune_artifact_cache(checksum: &str, dry_run: bool) -> io::Result<ArtifactCachePruneReport> {
-    prune_selected_in(&vm_cache_root(), Some(checksum), 0, dry_run)
+    in_every_root(|vms| prune_selected_in(vms, Some(checksum), 0, dry_run))
 }
 
 /// Bound the shared extractions no machine leases any more.
@@ -1059,7 +1092,13 @@ pub fn prune_artifact_cache(checksum: &str, dry_run: bool) -> io::Result<Artifac
 /// progress), it returns `None` and a later call trims instead.
 pub fn trim_unleased_shared_packs() -> io::Result<Option<ArtifactCachePruneReport>> {
     let policy = crate::portable_checkpoint::RestoreCache::process();
-    trim_unleased_shared_packs_in(&vm_cache_root(), policy.entries, policy.max_bytes)
+    let mut trimmed = None;
+    for root in state_roots() {
+        let report =
+            trim_unleased_shared_packs_in(&root.join("vms"), policy.entries, policy.max_bytes)?;
+        trimmed = merge_reports(trimmed, report);
+    }
+    Ok(trimmed)
 }
 
 /// A background trim is running in this process.
@@ -1345,7 +1384,11 @@ const PRUNE_WAITS: std::time::Duration = std::time::Duration::from_secs(5);
 /// the next capture (`false`). Prepared state is bounded only here, so a
 /// prune is not given up because the cache was busy for a moment.
 pub fn prune_prepared_checkpoints(max_bytes: u64) -> io::Result<bool> {
-    prune_prepared_checkpoints_within(&vm_cache_root(), max_bytes, PRUNE_WAITS)
+    let mut done = true;
+    for root in state_roots() {
+        done &= prune_prepared_checkpoints_within(&root.join("vms"), max_bytes, PRUNE_WAITS)?;
+    }
+    Ok(done)
 }
 
 fn prune_prepared_checkpoints_within(

@@ -416,7 +416,9 @@ fn fork_source_lock_owner(path: &Path) -> Option<String> {
 /// A paused machine's disk record lives beside its data directory for the
 /// same reason, and is removed here too once that directory is gone.
 pub fn prune_orphaned_fork_source_locks() {
-    prune_orphaned_fork_source_locks_in(&crate::agent::vm_cache_root());
+    for root in crate::agent::state_roots() {
+        prune_orphaned_fork_source_locks_in(&root.join("vms"));
+    }
 }
 
 fn prune_orphaned_fork_source_locks_in(vms_dir: &Path) {
@@ -3725,7 +3727,7 @@ pub(crate) fn prepare_forks_reusing(
         let uid_owner = golden_rec.vm_uid_owner().unwrap_or(golden);
         let uid_owner_dir = vm_data_dir(uid_owner);
         let vm_ids = crate::process::vm_drop_ids(
-            &crate::agent::vm_uid_registry_dir(),
+            &crate::agent::vm_uid_registry_dir(&gdir),
             &gdir,
             None,
             Some(&uid_owner_dir),

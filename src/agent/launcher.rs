@@ -566,7 +566,7 @@ impl LaunchFeatures {
                     if let Ok(footer) = smolvm_pack::packer::read_footer_from_sidecar(sidecar) {
                         if let Err(e) = smolvm_pack::extract::extract_sidecar_shared(
                             sidecar,
-                            &super::shared_pack_cache_root(),
+                            &super::shared_pack_root_of(&shared),
                             &footer,
                             false,
                         ) {

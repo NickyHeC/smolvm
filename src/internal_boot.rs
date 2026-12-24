@@ -1148,14 +1148,17 @@ mod restore_confinement_tests {
 #[cfg(target_os = "linux")]
 fn boot_lazy_checkpoint(config: &crate::agent::boot_config::BootConfig) -> Option<PathBuf> {
     let machine = config.storage_disk_path.parent()?;
-    crate::lazy_disk::trusted_checkpoint(&crate::checkpoint_delta::node_store(), machine)
+    crate::lazy_disk::trusted_checkpoint(&crate::checkpoint_delta::store_of(machine), machine)
 }
 
 /// Find a seed in a disk's admitted backings, including a fork's intermediate
 /// overlays. Only an exact cache path with a hex key is eligible for a mount.
 #[cfg(target_os = "linux")]
 fn seed_dir_in(chain: &[PathBuf]) -> Option<PathBuf> {
-    let root = crate::image_seed::seed_root().canonicalize().ok()?;
+    let roots: Vec<_> = crate::image_seed::seed_roots()
+        .iter()
+        .filter_map(|root| root.canonicalize().ok())
+        .collect();
     chain.iter().find_map(|backing| {
         let backing = backing.canonicalize().ok()?;
         let key_dir = backing.parent()?;
@@ -1163,7 +1166,7 @@ fn seed_dir_in(chain: &[PathBuf]) -> Option<PathBuf> {
         if backing.file_name()? != "storage.qcow2"
             || key.len() != 64
             || !key.bytes().all(|c| c.is_ascii_hexdigit())
-            || key_dir.parent()? != root
+            || !roots.iter().any(|root| key_dir.parent() == Some(root))
         {
             return None;
         }

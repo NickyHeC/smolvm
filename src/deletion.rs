@@ -112,7 +112,7 @@ pub(crate) fn remove_owned_data_and_record(
     let runtime = ownership.runtime_dir();
     crate::agent::cleanup_dead_vm_runtime_at(name, db, runtime)?;
     smolvm_pack::extract::force_detach_layers_volume(&runtime.join("pack"));
-    crate::process::free_vm_uid(&crate::agent::vm_uid_registry_dir(), runtime);
+    crate::process::free_vm_uid(&crate::agent::vm_uid_registry_dir(runtime), runtime);
     // Volumes the machine's first start made go with it; their record is in
     // the directory removed next.
     #[cfg(unix)]

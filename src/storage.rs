@@ -98,7 +98,7 @@ pub fn seed_vm_mode_disks(
         if try_seed_vm_mode_disks_cow(
             disk_dir,
             cache_dir,
-            &cow_base_cache_root(),
+            &cow_base_cache_root(disk_dir),
             artifact_sha256,
             seed,
             crate::agent::create_disk_overlays,
@@ -147,14 +147,17 @@ struct CowBaseMetadata {
 #[cfg(target_os = "linux")]
 static COW_BASE_STAGING_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
-/// Root for immutable VM-mode disk bases. Keep it outside the root-only shared
-/// pack extraction tree: each VMM drops to a distinct uid before libkrun opens
-/// its qcow2 backing files, so those uids must be able to traverse the base
-/// path. Directories below this root are execute-only to other uids and the VMM
-/// is still Landlock-confined to its exact backing chain.
+/// Root for immutable VM-mode disk bases of the machine at `vm_dir`, in its
+/// state root ([`crate::agent::state_roots`]). Keep it outside the root-only
+/// shared pack extraction tree: each VMM drops to a distinct uid before libkrun
+/// opens its qcow2 backing files, so those uids must be able to traverse the
+/// base path. Directories below this root are execute-only to other uids and
+/// the VMM is still Landlock-confined to its exact backing chain.
 #[cfg(target_os = "linux")]
-pub(crate) fn cow_base_cache_root() -> PathBuf {
-    crate::agent::vm_cache_root().join("_cow-bases")
+pub(crate) fn cow_base_cache_root(vm_dir: &Path) -> PathBuf {
+    crate::agent::state_root_of(vm_dir)
+        .join("vms")
+        .join("_cow-bases")
 }
 
 /// Build all immutable bases first, then create both private overlays in one

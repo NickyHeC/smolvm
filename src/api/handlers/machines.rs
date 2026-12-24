@@ -1487,10 +1487,16 @@ pub async fn forget_checkpoint(
         let hold_removed = removed(&held)?;
         let lineage = match query.lineage {
             Some(id) => {
-                let store = crate::checkpoint_delta::node_store();
-                let keep = crate::checkpoint_retention::Keep::from_db(&db, &store)?;
-                let outcome = crate::checkpoint_retention::forget(&store, &id, &keep)
-                    .map_err(|error| ApiError::internal(format!("forget checkpoint: {error}")))?;
+                let mut outcome = crate::checkpoint_retention::Forgotten::Absent;
+                for store in crate::checkpoint_delta::node_stores() {
+                    let keep = crate::checkpoint_retention::Keep::from_db(&db, &store)?;
+                    outcome = crate::checkpoint_retention::forget(&store, &id, &keep).map_err(
+                        |error| ApiError::internal(format!("forget checkpoint: {error}")),
+                    )?;
+                    if !matches!(outcome, crate::checkpoint_retention::Forgotten::Absent) {
+                        break;
+                    }
+                }
                 tracing::info!(key = %key, lineage = %id, ?outcome, "checkpoint forgotten");
                 Some(match outcome {
                     crate::checkpoint_retention::Forgotten::Removed => "removed",

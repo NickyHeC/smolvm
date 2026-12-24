@@ -12,13 +12,13 @@
 //! - All three steps are gated: a failure at any step leaves state for orphan sweep.
 
 use crate::cli::vm_common::deregister_ephemeral_vm;
-use smolvm::agent::{vm_cache_root, vm_data_dir};
+use smolvm::agent::{state_root_of, vm_data_dir, vm_uid_registry_dir};
 use std::path::Path;
 
 /// Entry point for the `_cleanup-ephemeral` subcommand.
 pub fn run(vm_name: &str, pid: i32, start_time: u64) {
     let data_dir = vm_data_dir(vm_name);
-    let cache_root = vm_cache_root();
+    let cache_root = state_root_of(&data_dir).join("vms");
     // The ephemeral DB record is keyed by the VM's own name (see `RunCmd::run`),
     // so deregistration and dir removal target the same name.
     let record_name = vm_name.to_owned();
@@ -39,7 +39,7 @@ pub fn run(vm_name: &str, pid: i32, start_time: u64) {
                 // freeing it here keeps the uid registry small (the allocator
                 // self-heals stale entries too, but proactively freeing avoids
                 // buildup).
-                smolvm::process::free_vm_uid(&smolvm::agent::vm_uid_registry_dir(), &data_dir);
+                smolvm::process::free_vm_uid(&vm_uid_registry_dir(&data_dir), &data_dir);
                 std::fs::remove_dir_all(&data_dir).is_ok()
             } else {
                 !data_dir.exists()

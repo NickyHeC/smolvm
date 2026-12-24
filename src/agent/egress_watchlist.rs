@@ -105,12 +105,13 @@ pub fn provision(dir: &Path) {
 /// VM data directory already holding a copy from an earlier run.
 fn copies(state: &SourceState) -> HashSet<PathBuf> {
     let mut dirs = state.provisioned.clone();
-    if let Ok(entries) = std::fs::read_dir(super::vm_cache_root()) {
-        for entry in entries.flatten() {
-            let dir = entry.path();
-            if dir.join(EGRESS_WATCHLIST_FILE).is_file() {
-                dirs.insert(dir);
-            }
+    let machines = super::state_roots()
+        .into_iter()
+        .filter_map(|root| std::fs::read_dir(root.join("vms")).ok());
+    for entry in machines.flatten().flatten() {
+        let dir = entry.path();
+        if dir.join(EGRESS_WATCHLIST_FILE).is_file() {
+            dirs.insert(dir);
         }
     }
     dirs

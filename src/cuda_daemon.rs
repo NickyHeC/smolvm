@@ -1671,7 +1671,6 @@ pub fn run(sock: &Path) -> io::Result<()> {
     // A domain's daemon serves only its domain's VMMs, by the kernel's word on
     // who connected, whatever the socket's file permissions let through.
     let domain = socket_domain(sock);
-    let uid_registry = crate::agent::vm_uid_registry_dir();
     let domain_records = domain_record_dir();
     for stream in listener.incoming() {
         match stream {
@@ -1682,9 +1681,9 @@ pub fn run(sock: &Path) -> io::Result<()> {
                 if let Some(domain) = domain.as_deref() {
                     use std::os::unix::io::AsRawFd;
                     let admitted = match peer_credentials(stream.as_raw_fd()) {
-                        Some((_, uid)) => {
-                            peer_in_domain(uid, domain, &uid_registry, &domain_records)
-                        }
+                        Some((_, uid)) => crate::agent::state_roots().iter().any(|root| {
+                            peer_in_domain(uid, domain, &root.join("uids"), &domain_records)
+                        }),
                         // No per-VM uids to tell machines apart off Linux.
                         None => !cfg!(target_os = "linux"),
                     };

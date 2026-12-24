@@ -68,8 +68,8 @@ pub fn prune_in_background() {
 #[cfg(unix)]
 pub use imp::{
     discard_unbooted_storage, ensure_image_seed, exit_by_signal, interruptible,
-    prewarm_recent_seeds, revalidate_seed, seed_root, seed_storage, seed_storage_with_trust,
-    seedable_image, wants_seed, SEED_MACHINE_PREFIX,
+    prewarm_recent_seeds, revalidate_seed, seed_root, seed_roots, seed_storage,
+    seed_storage_with_trust, seedable_image, wants_seed, SEED_MACHINE_PREFIX,
 };
 
 /// Whether a seed can serve a pull for `platform`. A seed holds the image for
@@ -1059,7 +1059,9 @@ mod imp {
         let Some(key_dir) = backing.parent() else {
             return Ok(false);
         };
-        if key_dir.parent() != Some(root.as_path())
+        if !seed_roots()
+            .iter()
+            .any(|root| key_dir.parent() == Some(root))
             || seed_disk(key_dir).is_none_or(|(seed, _)| seed.file_name() != backing.file_name())
         {
             return Ok(false);
@@ -1481,12 +1483,18 @@ mod imp {
         crate::disk_utils::clone_or_copy_file(seed, staging)
     }
 
-    /// `~/.cache/smolvm/image-seeds`.
+    /// Where seeds are kept: in the state root, since the disk of every
+    /// machine made from a seed reads what it has not written from the seed.
     pub fn seed_root() -> PathBuf {
-        crate::agent::vm_cache_root()
-            .parent()
+        crate::agent::state_root().join("image-seeds")
+    }
+
+    /// Every seed root machines may be built on ([`crate::agent::state_roots`]).
+    pub fn seed_roots() -> Vec<PathBuf> {
+        crate::agent::state_roots()
+            .iter()
             .map(|root| root.join("image-seeds"))
-            .unwrap_or_else(|| PathBuf::from("/tmp/smolvm-image-seeds"))
+            .collect()
     }
 
     fn max_bytes() -> u64 {
@@ -1512,13 +1520,16 @@ mod imp {
     }
 
     /// Evict least recently used seeds while the cache is over `max_bytes`. A seed
-    /// is only evicted when no disk image under smolvm's cache backs onto it: every
+    /// is only evicted when no disk image among the machines backs onto it: every
     /// machine, fork generation and paused disk that uses one keeps it.
     fn prune(root: &Path, max_bytes: u64, keep: &Path) {
-        let scan_root = crate::agent::vm_cache_root()
-            .parent()
-            .map_or_else(crate::agent::vm_cache_root, Path::to_path_buf);
-        prune_with(root, max_bytes, keep, || backing_references(&scan_root));
+        prune_with(root, max_bytes, keep, || {
+            let mut found = std::collections::HashSet::new();
+            for machines in crate::agent::state_roots() {
+                found.extend(backing_references(&machines.join("vms"))?);
+            }
+            Ok(found)
+        });
     }
 
     /// Slack under the scan's start time for filesystems with coarse timestamps.
@@ -1626,12 +1637,10 @@ mod imp {
         }
     }
 
-    /// Every backing file named by a qcow2 image under `dir`, recursively (seeds
-    /// themselves excluded).
+    /// Every backing file named by a qcow2 image under `dir`, recursively.
     fn backing_references(dir: &Path) -> std::io::Result<std::collections::HashSet<PathBuf>> {
         let mut found = std::collections::HashSet::new();
         let mut stack = vec![dir.to_path_buf()];
-        let seeds = seed_root();
         while let Some(dir) = stack.pop() {
             let entries = std::fs::read_dir(&dir)?;
             for entry in entries {
@@ -1639,9 +1648,7 @@ mod imp {
                 let path = entry.path();
                 let kind = entry.file_type()?;
                 if kind.is_dir() {
-                    if path != seeds {
-                        stack.push(path);
-                    }
+                    stack.push(path);
                 } else if kind.is_file() {
                     if path.extension().is_some_and(|ext| ext == "qcow2") {
                         // Treat unreadable disk headers as an incomplete scan.

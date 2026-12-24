@@ -824,32 +824,30 @@ pub fn start_background(db: crate::db::SmolvmDb) {
     tracing::info!(?policy, "checkpoint store retention on");
     let spawned = std::thread::Builder::new()
         .name("checkpoint-retention".into())
-        .spawn(move || {
-            let store = crate::checkpoint_delta::node_store();
-            loop {
-                let started = std::time::Instant::now();
+        .spawn(move || loop {
+            let started = std::time::Instant::now();
+            for store in crate::checkpoint_delta::node_stores() {
                 run_and_log(&db, &store, &policy);
-                if let Some(rest) = MIN_RUN_GAP.checked_sub(started.elapsed()) {
-                    std::thread::sleep(rest);
-                }
-                let mut requested = TRIGGER
-                    .requested
-                    .lock()
-                    .unwrap_or_else(|error| error.into_inner());
-                let deadline = std::time::Instant::now() + RUN_INTERVAL;
-                while !*requested {
-                    let Some(left) = deadline.checked_duration_since(std::time::Instant::now())
-                    else {
-                        break;
-                    };
-                    requested = TRIGGER
-                        .wake
-                        .wait_timeout(requested, left)
-                        .unwrap_or_else(|error| error.into_inner())
-                        .0;
-                }
-                *requested = false;
             }
+            if let Some(rest) = MIN_RUN_GAP.checked_sub(started.elapsed()) {
+                std::thread::sleep(rest);
+            }
+            let mut requested = TRIGGER
+                .requested
+                .lock()
+                .unwrap_or_else(|error| error.into_inner());
+            let deadline = std::time::Instant::now() + RUN_INTERVAL;
+            while !*requested {
+                let Some(left) = deadline.checked_duration_since(std::time::Instant::now()) else {
+                    break;
+                };
+                requested = TRIGGER
+                    .wake
+                    .wait_timeout(requested, left)
+                    .unwrap_or_else(|error| error.into_inner())
+                    .0;
+            }
+            *requested = false;
         });
     if let Err(error) = spawned {
         tracing::warn!(%error, "could not start checkpoint store retention");

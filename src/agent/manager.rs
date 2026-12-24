@@ -551,7 +551,7 @@ pub(crate) fn sweep_machine_leftovers(name: &str, db: &crate::db::SmolvmDb, dir:
         };
         // a VMM launched as the uid and still running, or still booting before
         // the database names it, holds the uid too
-        if let Err(error) = process::sweep_vm_uid(&vm_uid_registry_dir(), uid, || shared) {
+        if let Err(error) = process::sweep_vm_uid(&vm_uid_registry_dir(dir), uid, || shared) {
             tracing::warn!(%name, uid, %error, "could not sweep processes left running as the machine's uid")
         }
     }
@@ -625,11 +625,17 @@ fn reclaim_ssh_dir(dir: &Path) {
 /// prefix cannot collide with a 16-hex [`vm_dir_hash`], so it sits safely beside
 /// the per-machine data dirs on the same filesystem.
 pub fn shared_pack_cache_root() -> PathBuf {
+    shared_pack_root_of(&vm_cache_root())
+}
+
+/// The shared pack store of the state root holding `path`: a machine leases
+/// packs only from the store beside it, the one whose pruning sees its lease.
+pub(crate) fn shared_pack_root_of(path: &Path) -> PathBuf {
     #[cfg(test)]
     if let Some(root) = TEST_SHARED_PACK_ROOT.with(|root| root.borrow().clone()) {
         return root;
     }
-    vm_cache_root().join("_shared")
+    state_root_of(path).join("vms").join("_shared")
 }
 
 #[cfg(test)]
@@ -727,7 +733,7 @@ pub fn shared_pack_pointer_path(layers_cache_dir: &std::path::Path) -> PathBuf {
 /// real shared extraction (an 8-hex checksum directory directly under the
 /// shared pack root) is followed; anything else reads as no pointer.
 pub fn read_shared_pack_pointer(layers_cache_dir: &std::path::Path) -> Option<PathBuf> {
-    read_shared_pack_pointer_in(layers_cache_dir, &shared_pack_cache_root())
+    read_shared_pack_pointer_in(layers_cache_dir, &shared_pack_root_of(layers_cache_dir))
 }
 
 fn read_shared_pack_pointer_in(
@@ -1911,36 +1917,50 @@ fn read_sample_file(path: &Path) -> Option<String> {
     String::from_utf8(crate::nofollow::read_file(path, MAX_SAMPLE_FILE_BYTES).ok()?).ok()
 }
 
-/// Cache root: `<cache_dir>/smolvm/vms/`.
-pub fn vm_cache_root() -> PathBuf {
+/// `<cache_dir>/smolvm/`: the machines, and the stores their disks are built on.
+pub fn state_root() -> PathBuf {
+    cache_root()
+}
+
+/// `<cache_dir>/smolvm/`: what smolvm can make again.
+pub fn cache_root() -> PathBuf {
     smolvm_paths::cache_dir()
         .or_else(smolvm_paths::data_local_dir)
         .unwrap_or_else(|| PathBuf::from("/tmp"))
         .join("smolvm")
-        .join("vms")
+}
+
+/// Every root holding machines. Each is complete, with the packs, disk bases,
+/// uid registry and disk grants of its own machines beside them, so whatever
+/// prunes or looks up one of those does it per root.
+pub fn state_roots() -> Vec<PathBuf> {
+    vec![state_root()]
+}
+
+/// The one of [`state_roots`] whose machines `path` is among.
+pub fn state_root_of(_path: &Path) -> PathBuf {
+    state_root()
+}
+
+/// Where new machines live: `<state root>/vms/` ([`state_root`]).
+pub fn vm_cache_root() -> PathBuf {
+    state_root().join("vms")
 }
 
 /// Registry directory for a named inter-VM network
-/// (`<cache_dir>/smolvm/net/<hash16>/`), a sibling of the VM data dirs. Each
-/// member VM binds its fabric subnet's Unix socket here; the same 16-char
-/// name hash as [`vm_data_dir`] keeps every socket path inside the kernel's
-/// `sockaddr_un` budget regardless of the network's name.
+/// (`<cache_dir>/smolvm/net/<hash16>/`), one for the machines of every
+/// [`state_roots`]. Each member VM binds its fabric subnet's Unix socket here;
+/// the same 16-char name hash as [`vm_data_dir`] keeps every socket path inside
+/// the kernel's `sockaddr_un` budget regardless of the network's name.
 pub fn network_registry_dir(network: &str) -> PathBuf {
-    vm_cache_root()
-        .parent()
-        .map(|smolvm_root| smolvm_root.join("net"))
-        .unwrap_or_else(|| PathBuf::from("/tmp/smolvm-net"))
-        .join(vm_dir_hash(network))
+    cache_root().join("net").join(vm_dir_hash(network))
 }
 
-/// Per-node registry for the collision-free per-VM uid allocator
-/// (`<cache_dir>/smolvm/uids/`), a sibling of the VM data dirs. Root-managed; the
-/// dropped VMMs never touch it. See `process::allocate_vm_uid`.
-pub fn vm_uid_registry_dir() -> PathBuf {
-    vm_cache_root()
-        .parent()
-        .map(|p| p.join("uids"))
-        .unwrap_or_else(|| PathBuf::from("/tmp/smolvm-uids"))
+/// Registry for the collision-free per-VM uid allocator, for the machine at
+/// `vm_dir`: `uids/` in its state root, a sibling of the VM data dirs.
+/// Root-managed; the dropped VMMs never touch it. See `process::allocate_vm_uid`.
+pub fn vm_uid_registry_dir(vm_dir: &Path) -> PathBuf {
+    state_root_of(vm_dir).join("uids")
 }
 
 /// Compute the 16-hex-char directory name for a VM.
@@ -1972,7 +1992,7 @@ pub fn vm_dir_hash(name: &str) -> String {
 /// marker in the shared rootfs — so the rootfs accumulates one stale marker per
 /// VM ever booted. Under uid isolation those markers are foreign-owned `0600`,
 /// which also broke `pack create` (BUG-151). Remove any marker whose VM data dir
-/// (`vm_cache_root()/<hash>`) no longer exists. The host owns the rootfs
+/// no longer exists in any of the [`state_roots`]. The host owns the rootfs
 /// directory, so it can unlink the markers regardless of their file owner.
 /// Best-effort: I/O errors are ignored.
 ///
@@ -1981,7 +2001,7 @@ pub fn vm_dir_hash(name: &str) -> String {
 /// where the unlink below silently fails — see [`ready_marker_unwritable`].
 pub fn prune_orphaned_ready_markers() {
     if let Ok(rootfs) = AgentManager::default_rootfs_path() {
-        prune_orphaned_ready_markers_in(&rootfs, &vm_cache_root());
+        prune_orphaned_ready_markers_in(&rootfs, &state_roots());
     }
 }
 
@@ -2031,7 +2051,7 @@ pub fn bind_ready_listener(path: &Path) -> Option<socket2::Socket> {
 }
 
 /// Path-injectable core of [`prune_orphaned_ready_markers`] (unit-testable).
-fn prune_orphaned_ready_markers_in(rootfs: &Path, vm_cache_root: &Path) {
+fn prune_orphaned_ready_markers_in(rootfs: &Path, state_roots: &[PathBuf]) {
     let prefix = format!("{}.", AGENT_READY_MARKER);
     let Ok(entries) = std::fs::read_dir(rootfs) else {
         return;
@@ -2046,7 +2066,8 @@ fn prune_orphaned_ready_markers_in(rootfs: &Path, vm_cache_root: &Path) {
         };
         // A marker with no hash suffix is the shared/legacy `.smolvm-ready`; leave
         // it. Otherwise the marker is stale iff its VM data dir is gone.
-        if !hash.is_empty() && !vm_cache_root.join(hash).exists() {
+        let lives = |root: &PathBuf| root.join("vms").join(hash).exists();
+        if !hash.is_empty() && !state_roots.iter().any(lives) {
             let _ = std::fs::remove_file(entry.path());
         }
     }
@@ -2150,7 +2171,7 @@ const MAX_NAME_FILE_BYTES: u64 = 64 * 1024;
 /// and command execution.
 ///
 /// Each VM gets its own agent with isolated paths under
-/// `~/.cache/smolvm/vms/{name}/` (socket, PID file, storage, overlay).
+/// [`vm_data_dir`] (socket, PID file, storage, overlay).
 pub struct AgentManager {
     /// VM name (None only for low-level `new()` callers; CLI always sets a name).
     name: Option<String>,
@@ -4577,7 +4598,7 @@ impl AgentManager {
         // snapshot path) so it can map the golden's memfd. No-op unless privileged;
         // opt out with SMOLVM_VM_UID_DROP=off. See process::vm_drop_ids.
         let data_dir = self.storage_disk.path().parent().map(|p| p.to_path_buf());
-        let registry = vm_uid_registry_dir();
+        let registry = vm_uid_registry_dir(data_dir.as_deref().unwrap_or(Path::new("")));
         let mut uid_env: Vec<(&str, String)> = Vec::new();
         // Shared pack store: `with_packed_layers` sets `pack_idmap_source` when
         // create wrote a `_shared/<checksum>` pointer, leaving `packed_layers_dir`
@@ -4712,7 +4733,7 @@ impl AgentManager {
                     // this process drops to the per-VM uid, so make the store's
                     // ancestor chain traversable (the store itself remains
                     // non-listable and Landlock grants only this VM's exact chain).
-                    crate::process::ensure_traversable(&crate::storage::cow_base_cache_root());
+                    crate::process::ensure_traversable(&crate::storage::cow_base_cache_root(d));
                 }
                 tracing::info!(uid, vm_dir = %d.display(), "per-VM uid isolation enabled");
                 uid_env = vec![
@@ -5646,7 +5667,7 @@ impl AgentManager {
             // the dir — which holds the `.vm-uid` record — is removed. A fork
             // clone has no uid of its own (it shares its golden's), so this is a
             // no-op for it. See process::free_vm_uid.
-            crate::process::free_vm_uid(&vm_uid_registry_dir(), &dir);
+            crate::process::free_vm_uid(&vm_uid_registry_dir(&dir), &dir);
             if dir.exists() {
                 if let Err(e) = std::fs::remove_dir_all(&dir) {
                     tracing::debug!(
@@ -7632,23 +7653,25 @@ mod tests {
     fn prune_removes_only_orphaned_ready_markers() {
         let tmp = tempfile::tempdir().unwrap();
         let rootfs = tmp.path().join("agent-rootfs");
-        let cache = tmp.path().join("vms");
+        let roots = [tmp.path().join("state"), tmp.path().join("cache")];
         std::fs::create_dir_all(&rootfs).unwrap();
-        std::fs::create_dir_all(&cache).unwrap();
 
-        // A live VM (its data dir exists) and markers in the shared rootfs.
-        std::fs::create_dir_all(cache.join("aaaa")).unwrap();
+        // Live VMs (their data dirs exist) and markers in the shared rootfs.
+        std::fs::create_dir_all(roots[0].join("vms/aaaa")).unwrap();
+        std::fs::create_dir_all(roots[1].join("vms/cccc")).unwrap();
         let live = rootfs.join(format!("{AGENT_READY_MARKER}.aaaa")); // VM exists -> keep
         let orphan = rootfs.join(format!("{AGENT_READY_MARKER}.bbbb")); // VM gone -> remove
+        let earlier = rootfs.join(format!("{AGENT_READY_MARKER}.cccc")); // VM in the cache -> keep
         let legacy = rootfs.join(AGENT_READY_MARKER); // no hash suffix -> keep
         let real_file = rootfs.join("bin"); // not a marker -> keep
-        for p in [&live, &orphan, &legacy, &real_file] {
+        for p in [&live, &orphan, &earlier, &legacy, &real_file] {
             std::fs::write(p, b"1").unwrap();
         }
 
-        prune_orphaned_ready_markers_in(&rootfs, &cache);
+        prune_orphaned_ready_markers_in(&rootfs, &roots);
 
         assert!(live.exists(), "marker for a live VM must be kept");
+        assert!(earlier.exists(), "so must one for a VM in the cache");
         assert!(!orphan.exists(), "marker for a deleted VM must be removed");
         assert!(legacy.exists(), "the hash-less shared marker must be kept");
         assert!(real_file.exists(), "non-marker files must be untouched");

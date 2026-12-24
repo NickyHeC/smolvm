@@ -113,10 +113,10 @@ pub fn socket_path(store: &Path) -> PathBuf {
     store.join(DIR).join(SOCKET)
 }
 
-/// Start the broker for the checkpoint store at `store`, once per process:
+/// Start the broker for the checkpoint store at `store`, once per store:
 /// read back the tokens of restores staged before a restart and listen.
 pub fn start(store: &Path) -> io::Result<()> {
-    if BROKER.get().is_some() {
+    if BROKER.get().is_some_and(|broker| broker.store == store) {
         return Ok(());
     }
     let dir = store.join(DIR);
@@ -153,9 +153,9 @@ pub fn start(store: &Path) -> io::Result<()> {
         bases: Mutex::new(HashMap::new()),
         clients: AtomicUsize::new(0),
     });
-    if BROKER.set(broker.clone()).is_err() {
-        return Ok(());
-    }
+    // The first store's serves new restores; one for an earlier root's store
+    // only answers the VMs already reading from it.
+    let _ = BROKER.set(broker.clone());
     std::thread::Builder::new()
         .name("lazy-ram-broker".into())
         .spawn(move || {

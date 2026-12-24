@@ -362,10 +362,14 @@ impl ServeStartCmd {
             // One copy of each lazily restored RAM image per host, filled by
             // this process; VMMs restored before a restart reconnect to it.
             #[cfg(target_os = "linux")]
-            if let Err(error) =
-                smolvm::lazy_ram_broker::start(&smolvm::checkpoint_delta::node_store())
-            {
-                tracing::warn!(%error, "lazy RAM broker did not start; each restore keeps its own copy");
+            for (index, store) in smolvm::checkpoint_delta::node_stores().iter().enumerate() {
+                use smolvm::lazy_ram_broker::{socket_path, start};
+                if index > 0 && !socket_path(store).exists() {
+                    continue;
+                }
+                if let Err(error) = start(store) {
+                    tracing::warn!(%error, "lazy RAM broker did not start; each restore keeps its own copy");
+                }
             }
         }
         #[cfg(unix)]
@@ -507,7 +511,10 @@ impl ServeStartCmd {
         // instead, naming what blocks and how to fix it.
         #[cfg(target_os = "linux")]
         if smolvm::process::vm_uid_drop_active() {
-            let mut needed = vec![("data root", smolvm::agent::vm_cache_root())];
+            let mut needed: Vec<_> = smolvm::agent::state_roots()
+                .into_iter()
+                .map(|root| ("data root", root.join("vms")))
+                .collect();
             if let Some(lib) = smolvm::agent::find_lib_dir() {
                 needed.push(("libkrun", lib));
             }

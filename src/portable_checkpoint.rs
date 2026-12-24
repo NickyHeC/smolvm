@@ -506,18 +506,19 @@ pub fn resume_deferred_restore_syncs() {
         let current = |marker: &Path| {
             marker.exists() && !smolvm_pack::extract::unsynced_before_this_boot(marker)
         };
-        let shared_root = crate::agent::shared_pack_cache_root();
-        if let Ok(entries) = std::fs::read_dir(&shared_root) {
-            for entry in entries.flatten() {
+        let mut inputs = Vec::new();
+        for vms in crate::agent::state_roots()
+            .iter()
+            .map(|root| root.join("vms"))
+        {
+            let extractions = std::fs::read_dir(vms.join("_shared"));
+            for entry in extractions.into_iter().flatten().flatten() {
                 let marker = entry.path();
                 if marker.extension().is_some_and(|ext| ext == "unsynced") && current(&marker) {
                     DeferredRestoreSync::for_extraction(&marker.with_extension("")).start();
                 }
             }
-        }
-        let mut inputs = Vec::new();
-        if let Ok(entries) = std::fs::read_dir(crate::agent::vm_cache_root()) {
-            for entry in entries.flatten() {
+            for entry in std::fs::read_dir(&vms).into_iter().flatten().flatten() {
                 let input_dir = entry.path().join(READONLY_INPUT_DIR);
                 // The machine's directory is its VMM's user's, which could
                 // put its own `.restore-input` there: only the service-owned
@@ -1877,7 +1878,7 @@ fn runtime_capture_dir(name: &str, vm: &VmRecord) -> Result<tempfile::TempDir> {
     let owner = vm.vm_uid_owner().unwrap_or(name);
     let owner_data = crate::agent::vm_data_dir(owner);
     let ids = crate::process::vm_drop_ids(
-        &crate::agent::vm_uid_registry_dir(),
+        &crate::agent::vm_uid_registry_dir(&owner_data),
         &data,
         None,
         Some(&owner_data),
@@ -2043,7 +2044,7 @@ fn runtime_capture_dir_preferring_tmpfs(name: &str, vm: &VmRecord) -> Result<Run
             let owner = vm.vm_uid_owner().unwrap_or(name);
             let owner_data = crate::agent::vm_data_dir(owner);
             let ids = crate::process::vm_drop_ids(
-                &crate::agent::vm_uid_registry_dir(),
+                &crate::agent::vm_uid_registry_dir(&owner_data),
                 &data,
                 None,
                 Some(&owner_data),
@@ -4928,7 +4929,7 @@ pub fn materialize_pack_layers_with_options(
     // files a machine installs. Point the machine at that tree, as a shared
     // extraction would, instead of extracting the store privately.
     let prepared = smolvm_pack::extract::shared_pack_dir(
-        &crate::agent::shared_pack_cache_root(),
+        &crate::agent::shared_pack_root_of(&cache_dir),
         footer.checksum,
     );
     let manifest = smolvm_pack::packer::read_manifest_from_sidecar(sidecar).ok();
@@ -8605,8 +8606,12 @@ fn install_with_input(
             let lazy = |error: std::io::Error| Error::agent("publish lazy disk", error.to_string());
             // Recorded before any descriptor exists: only the record says
             // which checkpoint the machine may read.
-            crate::lazy_disk::record(&crate::checkpoint_delta::node_store(), vm_data_dir, stored)
-                .map_err(lazy)?;
+            crate::lazy_disk::record(
+                &crate::checkpoint_delta::store_of(vm_data_dir),
+                vm_data_dir,
+                stored,
+            )
+            .map_err(lazy)?;
             for (name, asset) in &lazy_staged {
                 crate::lazy_disk::publish(
                     stored,
