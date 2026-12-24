@@ -1019,7 +1019,6 @@ impl TcpRelayTable {
             let Some(connection) = self.connections.get_mut(&id) else {
                 continue;
             };
-            relay_flow_data(connection, &mut read_buffer);
             let established = take_if_established(connection);
             let outbound = connection.reserved_published_port.is_none();
             if let Some(mut new_connection) = established {
@@ -1047,6 +1046,10 @@ impl TcpRelayTable {
             let Some(connection) = self.connections.get_mut(&id) else {
                 continue;
             };
+            // After the admission, so a refused flow relays nothing, and in the
+            // pass that opens the flow: a guest that now waits for its answer
+            // sends nothing that would bring the flow back here.
+            relay_flow_data(connection, &mut read_buffer);
             loop {
                 if matches!(
                     interface.poll_egress(now, device, &mut connection.set),
@@ -4714,6 +4717,26 @@ mod tests {
             established.into_iter().next()
         }
 
+        /// Have the guest send `message` right behind its handshake ACK, so
+        /// the next pass takes both.
+        fn send_with_handshake_ack(&mut self, message: &[u8], close: bool) {
+            while self.client().state() != tcp::State::Established {
+                assert!(self.poll().is_none());
+            }
+            let client = self.client();
+            client.set_nagle_enabled(false);
+            assert_eq!(client.send_slice(message), Ok(message.len()));
+            if close {
+                client.close();
+            }
+            let now = smoltcp::time::Instant::from_millis(self.opened.elapsed().as_millis() as i64);
+            while !matches!(
+                self.interface
+                    .poll_egress(now, &mut self.link, &mut self.guest),
+                PollResult::None
+            ) {}
+        }
+
         /// Poll until `done`, relaying the flow to `server` once it is open.
         fn relay_until(&mut self, server: SocketAddr, mut done: impl FnMut(&mut Self) -> bool) {
             let deadline = Instant::now() + Duration::from_secs(30);
@@ -4735,6 +4758,39 @@ mod tests {
                 assert!(self.poll().is_none());
             }
         }
+    }
+
+    /// Two segments are acknowledged at once, so no timer brings the flow back
+    /// for bytes left in its socket and the guest would wait forever.
+    #[test]
+    fn a_first_message_sent_with_the_handshake_ack_is_answered() {
+        for close in [false, true] {
+            let message: Vec<u8> = (0..2_000).map(|i| i as u8).collect();
+            let mut flow = RelayedFlow::open(0);
+            flow.send_with_handshake_ack(&message, close);
+            let mut echoed = Vec::new();
+            flow.relay_until(echo_server(), |flow| {
+                let mut buffer = [0u8; 4096];
+                if let Ok(read) = flow.client().recv_slice(&mut buffer) {
+                    echoed.extend_from_slice(&buffer[..read]);
+                }
+                // The server closes only once it has read the guest's end.
+                echoed.len() >= message.len() && (!close || !flow.client().may_recv())
+            });
+            assert_eq!(echoed, message);
+        }
+    }
+
+    #[test]
+    fn a_flow_refused_at_its_handshake_relays_none_of_the_bytes_sent_with_it() {
+        let mut flow = RelayedFlow::open(0);
+        flow.send_with_handshake_ack(&[7u8; 2_000], false);
+        flow.table.egress = EgressPolicy::new(Some(&["192.0.2.99/32".to_string()]), None);
+        let to_host = flow.tracked().exit_state.to_host.clone();
+        assert!(flow.poll().is_none(), "the relay dialed a refused flow");
+        assert_eq!(to_host.queued.load(Ordering::SeqCst), 0);
+        flow.poll();
+        assert_eq!(flow.client().state(), tcp::State::Closed);
     }
 
     /// A host server that sends `total` bytes on its one connection as fast
