@@ -4947,15 +4947,12 @@ fn build_rejuvenation_script(
     };
     // Re-stamp the wall clock to the host's time at fork. A CoW fork restores
     // the golden's guest RAM, which carries the golden's CLOCK_REALTIME frozen
-    // at forkpoint-bake time; on Linux/KVM nothing re-seeds it (the boot-time
-    // seeder ran only in the golden's now-past `main()`, and libkrun pushes no
-    // timesync on KVM), so the clone reads `forkpoint_bake + clone_uptime` and
-    // stays that far behind real time forever — breaking apt's `Release`
-    // "not valid yet" check and TLS `notBefore` inside the clone. kvmclock keeps
-    // the *rate* correct, so a one-shot offset fix is sufficient (no continuous
-    // pusher needed). `date` here is the VM-rootfs busybox, which accepts
-    // `-s @<epoch>`; the set targets the (non-namespaced) kernel CLOCK_REALTIME,
-    // so the workload container sees it too.
+    // at forkpoint-bake time, and a skewed clock breaks apt's `Release` "not
+    // valid yet" check and TLS `notBefore`. libkrun also pushes the host's time
+    // to the clone, but that is asynchronous; on Linux/KVM this sets it before
+    // the identity files are written. `date` here is the VM-rootfs busybox, which
+    // accepts `-s @<epoch>`; the set targets the (non-namespaced) kernel
+    // CLOCK_REALTIME, so the workload container sees it too.
     //
     // FAIL-SOFT (unlike the identity scrub above): it must not abort `set -e`
     // and tear the clone down over a `date` hiccup, but it stays observable via
@@ -7967,11 +7964,9 @@ tmpfs /tmp tmpfs rw 0 0
     }
 
     // A fork restores the golden's guest RAM, so the clone inherits the golden's
-    // CLOCK_REALTIME frozen at forkpoint-bake time and — on Linux/KVM, where
-    // nothing re-seeds it — reads `forkpoint_bake + uptime` forever behind real
-    // time. The rejuvenation script must re-stamp the wall clock to the host
-    // time captured at vend, or apt's `Release` "not valid yet" check and TLS
-    // `notBefore` validation break inside every clone.
+    // CLOCK_REALTIME frozen at forkpoint-bake time. On Linux/KVM the
+    // rejuvenation script must re-stamp the wall clock to the host time captured
+    // at vend, so the identity files it writes carry the current time.
     #[test]
     fn rejuvenation_script_restamps_the_wall_clock() {
         let script = build_rejuvenation_script(

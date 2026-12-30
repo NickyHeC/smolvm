@@ -1,7 +1,6 @@
 //! Guest wall-clock sync from the host over a vsock DGRAM (port 123).
 //!
-//! On hypervisors without a guest-readable paravirt clock (macOS/HVF and
-//! Windows/WHP), libkrun's host-side `TimesyncThread` pushes the host's
+//! On every host, libkrun's `TimesyncThread` pushes the host's
 //! `CLOCK_REALTIME` to the guest — at boot, every 60s, and (critically) as soon
 //! as it detects the host was suspended (lid closed / sleep). During host sleep
 //! the VM is frozen, so the guest clock stops; without a receiver it falls

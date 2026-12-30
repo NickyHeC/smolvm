@@ -454,7 +454,7 @@ fn main() {
     // libkrun's host-side TimesyncThread pushes the host time over a vsock DGRAM
     // at boot, every 60s, and — critically — right after the host resumes from
     // sleep (when the frozen VM's clock has fallen behind). Boot-only seeding
-    // above doesn't cover that; without this the guest drifts behind after macOS
+    // above doesn't cover that; without this the guest drifts behind after host
     // sleep until TLS breaks (issue #521).
     #[cfg(target_os = "linux")]
     timesync::spawn();

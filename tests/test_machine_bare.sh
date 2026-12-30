@@ -390,6 +390,31 @@ test_paused_machine_points_exec_and_cp_at_resume() {
     ensure_data_dir_deleted "$vm_name"
 }
 
+# A pause freezes the guest clock. A resumed machine that kept the old time
+# would reject new TLS certificates and signed package indexes.
+test_resumed_machine_has_the_host_time() {
+    local vm_name="resumed-clock-$$"
+    local before guest after
+
+    $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null || true
+    $SMOLVM machine create --name "$vm_name" 2>&1 || return 1
+    $SMOLVM machine start --name "$vm_name" --branchable 2>&1 \
+        && $SMOLVM machine pause --name "$vm_name" 2>&1 \
+        && sleep 10 \
+        && $SMOLVM machine resume --name "$vm_name" 2>&1 \
+        || { $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null; return 1; }
+    before=$(date +%s)
+    guest=$($SMOLVM machine exec --name "$vm_name" -- date +%s 2>&1) || true
+    after=$(date +%s)
+    $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null || true
+
+    [[ "$guest" =~ ^[0-9]+$ ]] && ((guest >= before - 2 && guest <= after + 2)) || {
+        echo "guest reads $guest after the resume, the host $before to $after"
+        return 1
+    }
+    ensure_data_dir_deleted "$vm_name"
+}
+
 test_started_machine_outlives_boot_helper_cli() {
     local vm_name="boot-helper-owner-$$"
     local rc=0
@@ -862,6 +887,7 @@ run_test "Named machine" test_machine_named_vm || true
 run_test "Create prints named start hint" test_machine_create_prints_named_start_hint || true
 run_test "Refused delete leaves a running machine running" test_refused_delete_leaves_machine_running || true
 run_test "Paused machine points exec and cp at resume" test_paused_machine_points_exec_and_cp_at_resume || true
+run_test "Resumed machine has the host time" test_resumed_machine_has_the_host_time || true
 run_test "CLI-started machine outlives its boot helper parent" test_started_machine_outlives_boot_helper_cli || true
 run_test "Exec when stopped fails" test_machine_exec_when_stopped || true
 run_test "Bare VM: /workspace exists" test_bare_vm_workspace || true
