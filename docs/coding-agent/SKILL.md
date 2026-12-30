@@ -172,7 +172,7 @@ with its shell tool and reports which branches were pushed.
 ## Notes
 
 - `init` runs once. Changing it later needs a new machine, or run the new commands with `exec`.
-- Other agents install the same way: pi is `npm install -g @mariozechner/pi-coding-agent`.
+- Other agents install the same way: pi is `npm install -g @earendil-works/pi-coding-agent`.
 - Subscription logins (Claude Pro/Max, ChatGPT plans) are not covered here; this procedure was
   verified with API keys.
 - To keep the agent off your LAN and the host's ports, add `block_private = true` under
