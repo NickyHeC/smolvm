@@ -73,9 +73,7 @@ test_machine_resize_happy_path() {
     fi
 
     # Clean up
-    $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null || true
-    rm -rf "$(vm_data_dir "$vm_name")"
-    ensure_data_dir_deleted "$vm_name"
+    delete_machine_checked "$vm_name" || return 1
 
     # Verify output lists both disks
     [[ "$resize_output" == *"storage: 5 GiB → 10 GiB"* ]] && [[ "$resize_output" == *"overlay: 2 GiB → 5 GiB"* ]]
@@ -174,8 +172,7 @@ test_machine_resize_shrink_rejected() {
     resize_output=$($SMOLVM machine resize --name "$vm_name" --storage 5 2>&1) || exit_code=$?
 
     # Clean up
-    $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null || true
-    ensure_data_dir_deleted "$vm_name"
+    delete_machine_checked "$vm_name" || return 1
 
     # Should fail with non-zero exit code and error message about shrinking
     [[ $exit_code -ne 0 ]] && [[ "$resize_output" == *"shrunk"* || "$resize_output" == *"larger"* ]]
@@ -245,8 +242,7 @@ test_machine_resize_no_params_rejected() {
     resize_output=$($SMOLVM machine resize --name "$vm_name" 2>&1) || exit_code=$?
 
     # Clean up
-    $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null || true
-    ensure_data_dir_deleted "$vm_name"
+    delete_machine_checked "$vm_name" || return 1
 
     # Should fail with non-zero exit code
     [[ $exit_code -ne 0 ]]
@@ -279,9 +275,7 @@ test_machine_resize_storage_only() {
     echo "RESIZE OUTPUT: '$resize_output'"
 
     # Clean up
-    $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null || true
-    rm -rf "$(vm_data_dir "$vm_name")"
-    ensure_data_dir_deleted "$vm_name"
+    delete_machine_checked "$vm_name" || return 1
 
     # Should succeed and list the storage disk only
     [[ "$resize_output" == *"Resized machine '$vm_name':"$'\n'"  storage: 5 GiB → 15 GiB"* ]] && [[ "$resize_output" != *$'\n  overlay:'* ]]
@@ -328,9 +322,7 @@ test_machine_resize_overlay_only() {
     echo "RESIZE OUTPUT: '$resize_output'"
 
     # Clean up
-    $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null || true
-    rm -rf "$(vm_data_dir "$vm_name")"
-    ensure_data_dir_deleted "$vm_name"
+    delete_machine_checked "$vm_name" || return 1
 
     # Should succeed and list the overlay disk only
     [[ "$resize_output" == *"Resized machine '$vm_name':"$'\n'"  overlay: 2 GiB → 8 GiB"* ]] && [[ "$resize_output" != *$'\n  storage:'* ]]

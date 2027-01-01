@@ -48,9 +48,8 @@ test_machine_volume_mount_visible_to_exec() {
 
     # Cleanup
     $SMOLVM machine stop --name "$vm_name" 2>/dev/null || true
-    $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null || true
     rm -rf "$tmpdir"
-    ensure_data_dir_deleted "$vm_name"
+    delete_machine_checked "$vm_name" || return 1
 
     [[ "$output" == *"volume-mount-marker-54321"* ]]
 }

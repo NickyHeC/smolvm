@@ -293,8 +293,7 @@ test_machine_named_vm() {
 
     # Stop and delete
     $SMOLVM machine stop --name "$vm_name" 2>&1
-    $SMOLVM machine delete --name "$vm_name" -f 2>&1
-    ensure_data_dir_deleted "$vm_name"
+    delete_machine_checked "$vm_name"
 }
 
 test_machine_create_prints_named_start_hint() {
@@ -312,8 +311,7 @@ test_machine_create_prints_named_start_hint() {
         return 1
     }
 
-    $SMOLVM machine delete --name "$vm_name" -f 2>&1
-    ensure_data_dir_deleted "$vm_name"
+    delete_machine_checked "$vm_name"
 }
 
 # A delete that is refused must change nothing. It used to stop the machine
@@ -333,7 +331,8 @@ test_refused_delete_leaves_machine_running() {
     output=$($SMOLVM machine delete --name "$vm_name" 2>&1 </dev/null) || rc=$?
     still=$($SMOLVM machine exec --name "$vm_name" -- echo still-running 2>&1) || true
 
-    $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null || true
+    local deleted=0
+    delete_machine_checked "$vm_name" || deleted=1
 
     [[ $rc -ne 0 && "$output" == *"not a terminal"* ]] || {
         echo "expected a refusal, got (rc=$rc): $output"
@@ -343,7 +342,7 @@ test_refused_delete_leaves_machine_running() {
         echo "the refused delete stopped the machine: $output / $still"
         return 1
     }
-    ensure_data_dir_deleted "$vm_name"
+    [[ $deleted -eq 0 ]]
 }
 
 # exec and cp on a paused machine must name resume. They used to print the
@@ -365,7 +364,8 @@ test_paused_machine_points_exec_and_cp_at_resume() {
     start_json=$($SMOLVM --error-format json machine start --name "$vm_name" 2>&1) || true
     stop_json=$($SMOLVM --error-format json machine stop --name "$vm_name" 2>&1) || true
 
-    $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null || true
+    local deleted=0
+    delete_machine_checked "$vm_name" || deleted=1
 
     [[ $exec_rc -ne 0 && "$exec_output" == *"machine resume --name $vm_name"* && "$exec_output" != *"machine start"* ]] || {
         echo "exec on a paused machine should name resume, got (rc=$exec_rc): $exec_output"
@@ -387,7 +387,7 @@ test_paused_machine_points_exec_and_cp_at_resume() {
         echo "stop of a paused machine should report CONFLICT, got: $stop_json"
         return 1
     }
-    ensure_data_dir_deleted "$vm_name"
+    [[ $deleted -eq 0 ]]
 }
 
 test_started_machine_outlives_boot_helper_cli() {
@@ -401,9 +401,10 @@ test_started_machine_outlives_boot_helper_cli() {
         sleep 1
         "$SMOLVM" machine exec --name "$vm_name" -- true 2>&1 || rc=$?
     fi
-    "$SMOLVM" machine delete --name "$vm_name" -f 2>/dev/null || true
+    local deleted=0
+    delete_machine_checked "$vm_name" || deleted=1
     [[ $rc -eq 0 ]] || return "$rc"
-    ensure_data_dir_deleted "$vm_name"
+    [[ $deleted -eq 0 ]]
 }
 
 test_machine_exec_when_stopped() {

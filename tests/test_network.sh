@@ -81,8 +81,7 @@ test_machine_network_disabled_by_default() {
 
     # Clean up
     $SMOLVM machine stop --name "$vm_name" 2>/dev/null || true
-    $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null || true
-    ensure_data_dir_deleted "$vm_name"
+    delete_machine_checked "$vm_name" || return 1
 
     # Should fail (non-zero exit code) because network is disabled
     [[ $exit_code -ne 0 ]]
@@ -105,8 +104,7 @@ test_machine_network_dns_resolution() {
 
     # Clean up
     $SMOLVM machine stop --name "$vm_name" 2>/dev/null || true
-    $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null || true
-    ensure_data_dir_deleted "$vm_name"
+    delete_machine_checked "$vm_name" || return 1
 
     # Should succeed and contain resolved address info
     [[ $exit_code -eq 0 ]] && [[ "$output" == *"Address"* ]]
@@ -144,8 +142,7 @@ test_machine_network_connect_by_hostname() {
         wget -q -O- -T15 http://captive.apple.com/ 2>&1) || exit_code=$?
 
     $SMOLVM machine stop --name "$vm_name" 2>/dev/null || true
-    $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null || true
-    ensure_data_dir_deleted "$vm_name"
+    delete_machine_checked "$vm_name" || return 1
 
     if [[ $exit_code -ne 0 ]] || [[ "$output" != *"Success"* ]]; then
         echo "FAIL: could not fetch over HTTP by hostname (got: $output)"
@@ -179,8 +176,7 @@ test_machine_dgram_connect_reports_unroutable() {
         'echo x | nc -u -w2 2001:db8::1 53 >/dev/null 2>&1; echo $?' 2>&1 | tr -d "[:space:]")
 
     $SMOLVM machine stop --name "$vm_name" 2>/dev/null || true
-    $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null || true
-    ensure_data_dir_deleted "$vm_name"
+    delete_machine_checked "$vm_name" || return 1
 
     if [[ "$rc" == "0" ]]; then
         echo "FAIL: datagram connect to an unroutable address reported success"
@@ -205,8 +201,7 @@ test_machine_network_multiple_dns_lookups() {
 
     # Clean up
     $SMOLVM machine stop --name "$vm_name" 2>/dev/null || true
-    $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null || true
-    ensure_data_dir_deleted "$vm_name"
+    delete_machine_checked "$vm_name" || return 1
 
     # Should succeed and contain addresses for both
     [[ $exit_code -eq 0 ]] && [[ "$output" == *"Address"* ]]
@@ -231,8 +226,7 @@ test_machine_egress_allow_cidr_permitted() {
     output=$($SMOLVM machine exec --name "$vm_name" -- nslookup cloudflare.com 1.1.1.1 2>&1) || exit_code=$?
 
     $SMOLVM machine stop --name "$vm_name" 2>/dev/null || true
-    $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null || true
-    ensure_data_dir_deleted "$vm_name"
+    delete_machine_checked "$vm_name" || return 1
 
     [[ $exit_code -eq 0 ]] && [[ "$output" == *"Address"* ]]
 }
@@ -253,8 +247,7 @@ test_machine_egress_allow_cidr_blocked() {
     assert_egress_blocked "$vm_name" || blocked_rc=1
 
     $SMOLVM machine stop --name "$vm_name" 2>/dev/null || true
-    $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null || true
-    ensure_data_dir_deleted "$vm_name"
+    delete_machine_checked "$vm_name" || return 1
 
     [[ $blocked_rc -eq 0 ]]
 }
@@ -273,8 +266,7 @@ test_machine_egress_outbound_localhost_only() {
     assert_egress_blocked "$vm_name" || blocked_rc=1
 
     $SMOLVM machine stop --name "$vm_name" 2>/dev/null || true
-    $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null || true
-    ensure_data_dir_deleted "$vm_name"
+    delete_machine_checked "$vm_name" || return 1
 
     [[ $blocked_rc -eq 0 ]]
 }
@@ -307,8 +299,7 @@ test_machine_egress_allow_host_permitted() {
     output=$($SMOLVM machine exec --name "$vm_name" -- nslookup one.one.one.one 1.1.1.1 2>&1) || exit_code=$?
 
     $SMOLVM machine stop --name "$vm_name" 2>/dev/null || true
-    $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null || true
-    ensure_data_dir_deleted "$vm_name"
+    delete_machine_checked "$vm_name" || return 1
 
     [[ $exit_code -eq 0 ]] && [[ "$output" == *"Address"* ]]
 }
@@ -328,8 +319,7 @@ test_machine_egress_allow_host_blocked() {
     assert_egress_blocked "$vm_name" || blocked_rc=1
 
     $SMOLVM machine stop --name "$vm_name" 2>/dev/null || true
-    $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null || true
-    ensure_data_dir_deleted "$vm_name"
+    delete_machine_checked "$vm_name" || return 1
 
     [[ $blocked_rc -eq 0 ]]
 }
@@ -376,8 +366,7 @@ test_machine_dns_filter_blocks_resolution() {
     $SMOLVM machine exec --name "$vm_name" -- nslookup attacker-test.example 2>&1 || exit_code_blocked=$?
 
     $SMOLVM machine stop --name "$vm_name" 2>/dev/null || true
-    $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null || true
-    ensure_data_dir_deleted "$vm_name"
+    delete_machine_checked "$vm_name" || return 1
 
     [[ $exit_code_allowed -eq 0 ]] && [[ $exit_code_blocked -ne 0 ]]
 }
@@ -436,8 +425,7 @@ test_dns_filter_tcp_allowed() {
         '\x00\x21\x12\x34\x01\x00\x00\x01\x00\x00\x00\x00\x00\x00\x03one\x03one\x03one\x03one\x00\x00\x01\x00\x01')
 
     $SMOLVM machine stop --name "$vm_name" 2>/dev/null || true
-    $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null || true
-    ensure_data_dir_deleted "$vm_name"
+    delete_machine_checked "$vm_name" || return 1
 
     [[ "$rcode" -eq 0 ]] || { echo "FAIL: expected RCODE=0 (NOERROR), got RCODE=$rcode"; return 1; }
 }
@@ -460,8 +448,7 @@ test_dns_filter_tcp_blocked() {
         '\x00\x22\x12\x34\x01\x00\x00\x01\x00\x00\x00\x00\x00\x00\x08attacker\x07invalid\x00\x00\x01\x00\x01')
 
     $SMOLVM machine stop --name "$vm_name" 2>/dev/null || true
-    $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null || true
-    ensure_data_dir_deleted "$vm_name"
+    delete_machine_checked "$vm_name" || return 1
 
     [[ "$rcode" -eq 3 ]] || { echo "FAIL: expected RCODE=3 (NXDOMAIN), got RCODE=$rcode"; return 1; }
 }
@@ -490,8 +477,7 @@ test_machine_allow_host_persists_across_restart() {
     assert_egress_blocked "$vm_name" || blocked_rc=1
 
     $SMOLVM machine stop --name "$vm_name" 2>/dev/null || true
-    $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null || true
-    ensure_data_dir_deleted "$vm_name"
+    delete_machine_checked "$vm_name" || return 1
 
     [[ $blocked_rc -eq 0 ]]
 }
@@ -552,13 +538,14 @@ EOF
     $SMOLVM machine exec --name "$vm_name" -- nslookup one.one.one.one 1.0.0.1 2>&1 || exit_code=$?
 
     $SMOLVM machine stop --name "$vm_name" 2>/dev/null || true
-    $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null || true
+    local deleted=0
+    delete_machine_checked "$vm_name" || deleted=1
     # Fallback: if machine delete --name failed due to a corrupt DB row (e.g. from a
     # botched sqlite3 update), remove the row directly so it doesn't poison
     # subsequent test runs that scan all rows.
     sqlite3 "$db_path" "DELETE FROM vms WHERE name = '$vm_name'" 2>/dev/null || true
     rm -rf "$tmpdir"
-    ensure_data_dir_deleted "$vm_name"
+    [[ $deleted -eq 0 ]] || return 1
 
     [[ $exit_code -eq 0 ]]
 }
@@ -603,9 +590,8 @@ EOF
     assert_egress_blocked "$vm_name" || blocked_rc=1
 
     $SMOLVM machine stop --name "$vm_name" 2>/dev/null || true
-    $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null || true
     rm -rf "$tmpdir"
-    ensure_data_dir_deleted "$vm_name"
+    delete_machine_checked "$vm_name" || return 1
 
     [[ $exit_code_allowed -eq 0 ]] && [[ $exit_code_resolution -eq 0 ]] && [[ $blocked_rc -eq 0 ]]
 }
@@ -651,9 +637,8 @@ EOF
         || exit_code_after=$?
 
     $SMOLVM machine stop --name "$vm_name" 2>/dev/null || true
-    $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null || true
     rm -rf "$tmpdir"
-    ensure_data_dir_deleted "$vm_name"
+    delete_machine_checked "$vm_name" || return 1
 
     [[ $exit_code_before -eq 0 ]] && [[ $exit_code_after -eq 0 ]]
 }

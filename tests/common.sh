@@ -259,12 +259,17 @@ cleanup_machine() {
     $SMOLVM machine delete --name default -f 2>/dev/null || true
 }
 
-# Verify that a VM's data directory was removed after deletion.
-# Returns non-zero if the directory still exists.
-ensure_data_dir_deleted() {
+# Delete a machine and verify that its data directory went with it.
+# The path is read before the delete: `machine data-dir` refuses a machine that
+# no longer exists.
+delete_machine_checked() {
     local name="${1:?vm name required}"
     local data_dir
-    data_dir=$(vm_data_dir "$name")
+    data_dir=$(vm_data_dir "$name") || {
+        echo -e "${RED}ERROR: no data directory to check for machine: $name${NC}" >&2
+        return 1
+    }
+    $SMOLVM machine delete --name "$name" -f 2>&1 || return 1
     if [[ -d "$data_dir" ]]; then
         echo -e "${RED}ERROR: data directory still exists after delete: $data_dir${NC}" >&2
         return 1
@@ -530,9 +535,8 @@ assert_volume_targets_resolve() {
         fi
 
         $SMOLVM machine stop --name "$vm_name" 2>/dev/null || true
-        $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null || true
+        delete_machine_checked "$vm_name" || failures+=("$target: data left after delete")
         rm -rf "$tmpdir"
-        ensure_data_dir_deleted "$vm_name"
     done
 
     if [[ ${#failures[@]} -gt 0 ]]; then

@@ -44,8 +44,7 @@ test_db_persistence_across_restart() {
     fi
 
     # Clean up
-    $SMOLVM machine delete --name "$vm_name" -f 2>&1
-    ensure_data_dir_deleted "$vm_name"
+    delete_machine_checked "$vm_name"
 }
 
 test_db_vm_state_update() {
@@ -88,8 +87,7 @@ test_db_vm_state_update() {
     stopped_state=$($SMOLVM machine ls --json 2>&1)
 
     # Clean up
-    $SMOLVM machine delete --name "$vm_name" -f 2>&1
-    ensure_data_dir_deleted "$vm_name"
+    delete_machine_checked "$vm_name" || return 1
 
     [[ "$stopped_state" == *'"state": "stopped"'* ]]
 }
@@ -112,8 +110,7 @@ test_db_delete_removes_from_db() {
     fi
 
     # Delete it
-    $SMOLVM machine delete --name "$vm_name" -f 2>&1
-    ensure_data_dir_deleted "$vm_name"
+    delete_machine_checked "$vm_name" || return 1
 
     # Verify it's gone
     local after_delete

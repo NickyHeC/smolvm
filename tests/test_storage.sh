@@ -36,8 +36,7 @@ test_machine_overlay_root_active() {
 
     # Clean up
     $SMOLVM machine stop --name "$vm_name" 2>/dev/null || true
-    $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null || true
-    ensure_data_dir_deleted "$vm_name"
+    delete_machine_checked "$vm_name" || return 1
 
     [[ $exit_code -eq 0 ]] && [[ "$output" == *"overlay on / type overlay"* ]]
 }
@@ -85,8 +84,7 @@ test_machine_rootfs_persists_across_reboot() {
 
     # Clean up
     $SMOLVM machine stop --name "$vm_name" 2>/dev/null || true
-    $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null || true
-    ensure_data_dir_deleted "$vm_name"
+    delete_machine_checked "$vm_name" || return 1
 
     [[ $exit_code -eq 0 ]] && [[ "$output" == *"persistence-test-ok"* ]]
 }
@@ -110,8 +108,7 @@ test_machine_overlay_size() {
 
     # Cleanup
     $SMOLVM machine stop --name "$vm_name" 2>/dev/null || true
-    $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null || true
-    ensure_data_dir_deleted "$vm_name"
+    delete_machine_checked "$vm_name" || return 1
 
     # The 4GB overlay should show ~3800-4096 MB total (ext4 overhead)
     # Just verify it's > 3000 MB (not the old 2GB default)
