@@ -2186,32 +2186,22 @@ mod tests {
     }
 
     #[test]
-    fn test_find_last_data_byte_all_zero() {
-        let temp = tempfile::NamedTempFile::new().unwrap();
-        fs::write(temp.path(), vec![0u8; 4096]).unwrap();
-        let mut file = File::open(temp.path()).unwrap();
-        assert_eq!(find_last_data_byte(&mut file, &[(0, 4096)]).unwrap(), 0);
-    }
-
-    #[test]
-    fn test_find_last_data_byte_trailing_zeros() {
-        let temp = tempfile::NamedTempFile::new().unwrap();
-        let mut data = vec![0u8; 4100];
-        data[99] = 0xAB; // non-zero at 99, then 4000 trailing zeros
-        fs::write(temp.path(), &data).unwrap();
-        let mut file = File::open(temp.path()).unwrap();
-        assert_eq!(find_last_data_byte(&mut file, &[(0, 4100)]).unwrap(), 100);
-    }
-
-    #[test]
-    fn test_find_last_data_byte_nonzero_at_end() {
-        // Boundary: no trailing zeros — function must return full length.
-        let temp = tempfile::NamedTempFile::new().unwrap();
-        let mut data = vec![0u8; 1024];
-        data[1023] = 1;
-        fs::write(temp.path(), &data).unwrap();
-        let mut file = File::open(temp.path()).unwrap();
-        assert_eq!(find_last_data_byte(&mut file, &[(0, 1024)]).unwrap(), 1024);
+    fn test_find_last_data_byte() {
+        for (name, len, data_at, want) in [
+            ("all zero", 4096, None, 0),
+            ("trailing zeros", 4100, Some(99), 100),
+            ("data at the end", 1024, Some(1023), 1024),
+        ] {
+            let temp = tempfile::NamedTempFile::new().unwrap();
+            let mut data = vec![0u8; len];
+            if let Some(at) = data_at {
+                data[at] = 0xAB;
+            }
+            fs::write(temp.path(), &data).unwrap();
+            let mut file = File::open(temp.path()).unwrap();
+            let last = find_last_data_byte(&mut file, &[(0, len as u64)]).unwrap();
+            assert_eq!(last, want, "{name}");
+        }
     }
 
     #[test]
@@ -2301,17 +2291,13 @@ mod tests {
     }
 
     #[test]
-    fn test_crc32_basic() {
-        let data = b"hello world";
-        let checksum = crc32(data);
-        assert_eq!(checksum, 0x0D4A_1185); // Known CRC32 value
-    }
-
-    #[test]
-    fn test_crc32_empty() {
-        let data = b"";
-        let checksum = crc32(data);
-        assert_eq!(checksum, 0); // CRC32 of empty data is 0
+    fn test_crc32_known_values() {
+        for (name, data, want) in [
+            ("hello world", &b"hello world"[..], 0x0D4A_1185),
+            ("empty", b"", 0),
+        ] {
+            assert_eq!(crc32(data), want, "{name}");
+        }
     }
 
     #[test]

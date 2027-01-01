@@ -2767,80 +2767,43 @@ mod tests {
     }
 
     #[test]
-    fn realm_host_docker_hub_allows_auth_endpoint() {
-        assert!(
-            validate_realm_host("registry-1.docker.io", &url("https://auth.docker.io/token"))
-                .is_ok()
-        );
-    }
-
-    #[test]
-    fn realm_host_docker_hub_rejects_attacker_endpoint() {
-        let err = validate_realm_host(
-            "registry-1.docker.io",
-            &url("https://evil.attacker.com/steal"),
-        )
-        .unwrap_err();
-        assert!(err.to_string().contains("auth.docker.io"), "{err}");
-    }
-
-    #[test]
-    fn realm_host_ghcr_allows_self() {
-        assert!(validate_realm_host("ghcr.io", &url("https://ghcr.io/token")).is_ok());
-    }
-
-    #[test]
-    fn realm_host_ghcr_rejects_other() {
-        assert!(validate_realm_host("ghcr.io", &url("https://malicious.io/token")).is_err());
-    }
-
-    #[test]
-    fn realm_host_ecr_allows_amazonaws_subdomain() {
-        assert!(validate_realm_host(
-            "123456789.dkr.ecr.us-east-1.amazonaws.com",
-            &url("https://123456789.dkr.ecr.us-east-1.amazonaws.com/token")
-        )
-        .is_ok());
-    }
-
-    #[test]
-    fn realm_host_ecr_rejects_non_amazonaws() {
-        let err = validate_realm_host(
-            "123456789.dkr.ecr.us-east-1.amazonaws.com",
-            &url("https://evil.notamazonaws.com/token"),
-        )
-        .unwrap_err();
-        assert!(err.to_string().contains("amazonaws.com"), "{err}");
-    }
-
-    #[test]
-    fn realm_host_gcr_allows_oauth2_googleapis() {
-        assert!(validate_realm_host("gcr.io", &url("https://oauth2.googleapis.com/token")).is_ok());
-    }
-
-    #[test]
-    fn realm_host_gcr_allows_gcr_subdomain() {
-        assert!(validate_realm_host("us.gcr.io", &url("https://us.gcr.io/v2/token")).is_ok());
-    }
-
-    #[test]
-    fn realm_host_gcr_rejects_arbitrary() {
-        assert!(validate_realm_host("gcr.io", &url("https://evil.com/token")).is_err());
-    }
-
-    #[test]
-    fn realm_host_unknown_registry_allows_any_https_realm() {
-        // Self-hosted registries are not enumerated; HTTPS alone is sufficient.
-        assert!(validate_realm_host(
-            "my-registry.internal",
-            &url("https://auth.my-registry.internal/token")
-        )
-        .is_ok());
-        assert!(validate_realm_host(
-            "harbor.company.io",
-            &url("https://harbor.company.io/service/token")
-        )
-        .is_ok());
+    fn a_known_registry_takes_tokens_only_from_its_own_realm() {
+        let ecr = "123456789.dkr.ecr.us-east-1.amazonaws.com";
+        let ecr_realm = format!("https://{ecr}/token");
+        for (registry, realm) in [
+            ("registry-1.docker.io", "https://auth.docker.io/token"),
+            ("ghcr.io", "https://ghcr.io/token"),
+            (ecr, &ecr_realm),
+            ("gcr.io", "https://oauth2.googleapis.com/token"),
+            ("us.gcr.io", "https://us.gcr.io/v2/token"),
+            // Self-hosted registries are not enumerated; HTTPS is sufficient.
+            (
+                "my-registry.internal",
+                "https://auth.my-registry.internal/token",
+            ),
+            (
+                "harbor.company.io",
+                "https://harbor.company.io/service/token",
+            ),
+        ] {
+            let result = validate_realm_host(registry, &url(realm));
+            assert!(result.is_ok(), "{registry} from {realm}: {result:?}");
+        }
+        for (registry, realm, allowed) in [
+            (
+                "registry-1.docker.io",
+                "https://evil.attacker.com/steal",
+                "auth.docker.io",
+            ),
+            ("ghcr.io", "https://malicious.io/token", ""),
+            (ecr, "https://evil.notamazonaws.com/token", "amazonaws.com"),
+            ("gcr.io", "https://evil.com/token", ""),
+        ] {
+            let Err(err) = validate_realm_host(registry, &url(realm)) else {
+                panic!("{registry} from {realm}: accepted");
+            };
+            assert!(err.to_string().contains(allowed), "{registry}: {err}");
+        }
     }
 
     // ---------------------------------------------------------------------------
@@ -2848,41 +2811,21 @@ mod tests {
     // ---------------------------------------------------------------------------
 
     #[test]
-    fn cached_token_valid_without_expiry() {
-        let t = CachedToken {
-            token: "tok".into(),
-            expires_at: None,
-        };
-        assert!(t.is_valid());
-    }
-
-    #[test]
-    fn cached_token_valid_with_future_expiry() {
-        let t = CachedToken {
-            token: "tok".into(),
-            expires_at: Some(Instant::now() + Duration::from_secs(300)),
-        };
-        assert!(t.is_valid());
-    }
-
-    #[test]
-    fn cached_token_invalid_when_within_buffer() {
-        // expires_at is 10 s from now, but the buffer is 30 s → stale
-        let t = CachedToken {
-            token: "tok".into(),
-            expires_at: Some(Instant::now() + Duration::from_secs(10)),
-        };
-        assert!(!t.is_valid());
-    }
-
-    #[test]
-    fn cached_token_invalid_when_past() {
-        let t = CachedToken {
-            token: "tok".into(),
-            // Already expired — Instant::now() - 1 s; use checked_sub to avoid panic
-            expires_at: Instant::now().checked_sub(Duration::from_secs(1)),
-        };
-        assert!(!t.is_valid());
+    fn cached_token_is_valid_until_its_buffer() {
+        let now = Instant::now();
+        let past = now.checked_sub(Duration::from_secs(1));
+        assert!(past.is_some(), "the clock is too young for this test");
+        for (name, expires_at, valid) in [
+            ("no expiry", None, true),
+            ("in 300 s", Some(now + Duration::from_secs(300)), true),
+            // The buffer is 30 s.
+            ("in 10 s", Some(now + Duration::from_secs(10)), false),
+            ("past", past, false),
+        ] {
+            let token = "tok".into();
+            let t = CachedToken { token, expires_at };
+            assert_eq!(t.is_valid(), valid, "{name}");
+        }
     }
 }
 

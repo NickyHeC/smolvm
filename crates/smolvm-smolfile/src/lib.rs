@@ -611,10 +611,38 @@ mod tests {
     use super::*;
 
     #[test]
-    fn parse_minimal() {
-        let sf: Smolfile = parse("").unwrap();
-        assert_eq!(sf.image, None);
-        assert_eq!(sf.cpus, None);
+    fn parse_optional_fields() {
+        type Case = (&'static str, fn(&Smolfile) -> bool);
+        let cases: [Case; 8] = [
+            ("cuda = true", |s| s.cuda == Some(true)),
+            ("cuda = false", |s| s.cuda == Some(false)),
+            ("auto_graph = true", |s| s.auto_graph == Some(true)),
+            ("auto_graph = false", |s| s.auto_graph == Some(false)),
+            ("docker_socket = true", |s| s.docker_socket == Some(true)),
+            ("docker_socket = false", |s| s.docker_socket == Some(false)),
+            ("block_io = \"async\"", |s| {
+                s.block_io.as_deref() == Some("async")
+            }),
+            ("disk_durability = \"deferred\"", |s| {
+                s.disk_durability.as_deref() == Some("deferred")
+            }),
+        ];
+        for (text, holds) in cases {
+            assert!(holds(&parse(text).unwrap()), "{text}");
+        }
+
+        let empty = parse("").unwrap();
+        for (name, unset) in [
+            ("image", empty.image.is_none()),
+            ("cpus", empty.cpus.is_none()),
+            ("cuda", empty.cuda.is_none()),
+            ("auto_graph", empty.auto_graph.is_none()),
+            ("docker_socket", empty.docker_socket.is_none()),
+            ("block_io", empty.block_io.is_none()),
+            ("disk_durability", empty.disk_durability.is_none()),
+        ] {
+            assert!(unset, "{name} is set by an empty file");
+        }
     }
 
     /// `user` is accepted at the top level and as a `[dev]` override, in the
@@ -793,46 +821,6 @@ protocol = "http"
     }
 
     #[test]
-    fn parse_cuda_field() {
-        let sf = parse("cuda = true").unwrap();
-        assert_eq!(sf.cuda, Some(true));
-
-        let sf = parse("cuda = false").unwrap();
-        assert_eq!(sf.cuda, Some(false));
-
-        let sf = parse("").unwrap();
-        assert_eq!(sf.cuda, None);
-    }
-
-    #[test]
-    fn parse_auto_graph_field() {
-        let sf = parse("auto_graph = true").unwrap();
-        assert_eq!(sf.auto_graph, Some(true));
-
-        let sf = parse("auto_graph = false").unwrap();
-        assert_eq!(sf.auto_graph, Some(false));
-
-        let sf = parse("").unwrap();
-        assert_eq!(sf.auto_graph, None);
-    }
-
-    #[test]
-    fn parse_block_io_field() {
-        let sf = parse("block_io = \"async\"").unwrap();
-        assert_eq!(sf.block_io.as_deref(), Some("async"));
-
-        let sf = parse("").unwrap();
-        assert_eq!(sf.block_io, None);
-    }
-
-    #[test]
-    fn parse_disk_durability_field() {
-        let sf = parse("disk_durability = \"deferred\"").unwrap();
-        assert_eq!(sf.disk_durability.as_deref(), Some("deferred"));
-        assert_eq!(parse("").unwrap().disk_durability, None);
-    }
-
-    #[test]
     fn parse_branch_section_and_reject_duplicate_legacy_section() {
         let sf = parse(
             r#"
@@ -871,18 +859,6 @@ enabled = true
         assert!(sf.auto_ports_exclude.is_empty());
 
         assert!(parse("auto_ports_exclude = [70000]").is_err());
-    }
-
-    #[test]
-    fn parse_docker_socket_field() {
-        let sf = parse("docker_socket = true").unwrap();
-        assert_eq!(sf.docker_socket, Some(true));
-
-        let sf = parse("docker_socket = false").unwrap();
-        assert_eq!(sf.docker_socket, Some(false));
-
-        let sf = parse("").unwrap();
-        assert_eq!(sf.docker_socket, None);
     }
 
     #[test]
