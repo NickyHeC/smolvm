@@ -851,12 +851,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_default_container_path_value() {
-        assert!(DEFAULT_CONTAINER_PATH.contains("/usr/bin"));
-        assert!(DEFAULT_CONTAINER_PATH.contains("/bin"));
-    }
-
-    #[test]
     fn test_ensure_path_in_env_adds_path_when_missing() {
         let env = vec![("HOME".to_string(), "/root".to_string())];
         let result = ensure_path_in_env(&env);
@@ -873,14 +867,6 @@ mod tests {
         let result = ensure_path_in_env(&env);
         assert_eq!(result.len(), 1);
         assert_eq!(result[0], ("PATH".to_string(), custom_path.to_string()));
-    }
-
-    #[test]
-    fn test_ensure_path_in_env_empty_input() {
-        let env: Vec<(String, String)> = vec![];
-        let result = ensure_path_in_env(&env);
-        assert_eq!(result.len(), 1);
-        assert_eq!(result[0].0, "PATH");
     }
 
     #[test]

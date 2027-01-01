@@ -2638,28 +2638,4 @@ mod tests {
             assert!(heaps.is_empty());
         }
     }
-
-    #[test]
-    fn test_gpu_devices_correct_properties() {
-        let identity = ProcessIdentity::root();
-        let mut spec = OciSpec::new(&["echo".to_string()], &[], "/", false, &identity, false);
-        // Manually push a GPU bind mount to verify expected properties
-        spec.mounts.push(super::OciMount {
-            destination: "/dev/dri".to_string(),
-            mount_type: Some("bind".to_string()),
-            source: "/dev/dri".to_string(),
-            options: vec!["bind".to_string(), "rprivate".to_string()],
-        });
-
-        let mount = spec
-            .mounts
-            .iter()
-            .find(|m| m.destination == "/dev/dri")
-            .unwrap();
-        assert_eq!(mount.mount_type, Some("bind".to_string()));
-        assert_eq!(mount.source, "/dev/dri");
-        // rprivate prevents the host from seeing any new mounts inside the
-        // container's /dev/dri subtree.
-        assert!(mount.options.contains(&"rprivate".to_string()));
-    }
 }

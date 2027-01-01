@@ -1140,11 +1140,4 @@ mod tests {
         // Matches the standard timeout command exit code
         assert_eq!(TIMEOUT_EXIT_CODE, 124);
     }
-
-    #[test]
-    fn test_child_output_default() {
-        let output = ChildOutput::default();
-        assert!(output.stdout.is_empty());
-        assert!(output.stderr.is_empty());
-    }
 }

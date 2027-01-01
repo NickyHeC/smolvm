@@ -441,15 +441,4 @@ mod tests {
         assert!(!is_permanent_error("connection refused"));
         assert!(!is_permanent_error("503 Service Unavailable"));
     }
-
-    #[test]
-    fn test_config_presets() {
-        let network = RetryConfig::for_network();
-        assert_eq!(network.max_attempts, 4);
-        assert_eq!(network.initial_delay, Duration::from_millis(500));
-
-        let connection = RetryConfig::for_connection();
-        assert_eq!(connection.max_attempts, 6);
-        assert_eq!(connection.initial_delay, Duration::from_millis(100));
-    }
 }

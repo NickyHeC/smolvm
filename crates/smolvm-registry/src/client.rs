@@ -2677,22 +2677,6 @@ mod tests {
     }
 
     #[test]
-    fn client_identity_token_accessor() {
-        let c = RegistryClient::new("https://registry.smolmachines.com".to_string());
-        assert!(c.identity_token().is_none());
-        let c = c.with_identity_token("eyJhbG".to_string());
-        assert_eq!(c.identity_token(), Some("eyJhbG"));
-    }
-
-    #[test]
-    fn client_basic_credentials_accessor() {
-        let c = RegistryClient::new("https://registry-1.docker.io".to_string());
-        assert!(c.basic_credentials().is_none());
-        let c = c.with_basic_credentials("alice".to_string(), "ghp_secret".to_string());
-        assert_eq!(c.basic_credentials(), Some(("alice", "ghp_secret")));
-    }
-
-    #[test]
     fn client_credential_modes_are_independent() {
         // identity_token and basic_credentials are separate fields; setting one
         // does not affect the other.

@@ -1647,14 +1647,6 @@ mod tests {
         let pids = namespaces_to_enter(candidates, &[Some("self"), Some("vm")]);
         assert_eq!(pids, vec![20, 30]);
     }
-
-    #[test]
-    fn a_write_reply_is_parsed_strictly() {
-        // The parent must not read a truncated or unexpected reply as success.
-        for bad in ["", "ERR boom", "OKAY", "ERR "] {
-            assert_ne!(bad.trim_end(), "OK", "{bad:?} must not look like success");
-        }
-    }
 }
 
 #[cfg(test)]

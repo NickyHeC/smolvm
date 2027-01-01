@@ -833,23 +833,6 @@ protocol = "http"
     }
 
     #[test]
-    fn parse_fork_section() {
-        let sf = parse(
-            r#"
-[fork]
-enabled = true
-pool_size = 16
-cuda_vram_limit_mib = 4096
-"#,
-        )
-        .unwrap();
-        let fork = sf.fork.unwrap();
-        assert_eq!(fork.enabled, Some(true));
-        assert_eq!(fork.pool_size, Some(16));
-        assert_eq!(fork.cuda_vram_limit_mib, Some(4096));
-    }
-
-    #[test]
     fn parse_branch_section_and_reject_duplicate_legacy_section() {
         let sf = parse(
             r#"

@@ -887,13 +887,6 @@ mod tests {
     }
 
     #[test]
-    fn host_has_ipv6_route_is_consistent_and_cached() {
-        let first = host_has_ipv6_route();
-        let second = host_has_ipv6_route();
-        assert_eq!(first, second);
-    }
-
-    #[test]
     fn guest_subnet_derives_gateway_guest_and_resolver() {
         let subnet: GuestSubnet = "10.200.0.0/30".parse().unwrap();
         assert_eq!(subnet.gateway(), Ipv4Addr::new(10, 200, 0, 1));

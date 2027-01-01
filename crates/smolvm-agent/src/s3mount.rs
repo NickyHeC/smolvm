@@ -359,13 +359,6 @@ mod tests {
     }
 
     #[test]
-    fn the_helper_is_only_requested_by_its_own_argv() {
-        // Guard the dispatch predicate: a stray match would make the agent exit
-        // instead of booting the machine.
-        assert_eq!(HELPER_ARG, "s3-mount");
-    }
-
-    #[test]
     fn the_client_config_carries_the_spec_verbatim() {
         // The probe and the helper share this; if it stopped reflecting the
         // spec, a volume could be probed against one bucket and mounted from

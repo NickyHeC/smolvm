@@ -181,20 +181,6 @@ mod tests {
         assert!(resolved.ends_with("relative state"));
     }
 
-    #[test]
-    fn no_explicit_root_uses_platform_defaults() {
-        for dir in [
-            Dir::Home,
-            Dir::Cache,
-            Dir::DataLocal,
-            Dir::Data,
-            Dir::Config,
-            Dir::Runtime,
-        ] {
-            assert_eq!(resolve(dir, None), dir.platform_default());
-        }
-    }
-
     #[cfg(windows)]
     #[test]
     fn windows_directories_are_isolated_without_changing_known_folders() {

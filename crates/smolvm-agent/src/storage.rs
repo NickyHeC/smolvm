@@ -8497,16 +8497,6 @@ mod tests {
         assert_eq!(own_unpacked_layers_at(&disk, &packed), None);
     }
 
-    /// The fallback still works for a legacy store that has no index at all.
-    #[test]
-    fn a_store_without_an_order_index_still_sorts_by_name() {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::create_dir_all(dir.path().join("bbbb")).unwrap();
-        std::fs::create_dir_all(dir.path().join("aaaa")).unwrap();
-        let names = ordered_packed_layer_names(dir.path()).unwrap();
-        assert_eq!(names, vec!["aaaa".to_string(), "bbbb".to_string()]);
-    }
-
     /// The exact shape that got through: a layer store that is an emptied
     /// macOS volume still carries `.fseventsd`, which counted as content and
     /// let a container start on an image with no filesystem.

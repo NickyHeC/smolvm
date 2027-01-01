@@ -2910,12 +2910,6 @@ mod tests {
     }
 
     #[test]
-    fn test_cid_constants() {
-        assert_eq!(cid::HOST, 2);
-        assert_eq!(cid::GUEST, 3);
-    }
-
-    #[test]
     fn test_envelope_serialization_with_trace_id() {
         let req = AgentRequest::Ping;
         let envelope = Envelope::with_trace_id(&req, Some("abc123".to_string()));

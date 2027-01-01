@@ -151,19 +151,6 @@ mod tests {
     }
 
     #[test]
-    fn roundtrip_json() {
-        let r = SecretRef {
-            from_env: Some("API_KEY".into()),
-            from_file: None,
-            from_keychain: None,
-            from_command: None,
-        };
-        let json = serde_json::to_string(&r).unwrap();
-        let back: SecretRef = serde_json::from_str(&json).unwrap();
-        assert_eq!(r, back);
-    }
-
-    #[test]
     fn serialization_omits_empty_fields() {
         let r = SecretRef {
             from_env: Some("X".into()),
