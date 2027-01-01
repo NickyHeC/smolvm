@@ -146,47 +146,24 @@ pub struct SignatureInfo {
 #[cfg(all(test, target_os = "macos"))]
 mod tests {
     use super::*;
-    use std::io::Write;
 
     #[test]
     fn test_sign_binary() {
         let temp_dir = tempfile::tempdir().unwrap();
         let binary_path = temp_dir.path().join("test_binary");
+        fs::copy("/usr/bin/true", &binary_path).unwrap();
 
-        // Create a minimal Mach-O binary (just the header)
-        // This is a valid but non-functional binary that codesign can process
-        let mut file = fs::File::create(&binary_path).unwrap();
+        sign_with_hypervisor_entitlements(&binary_path).unwrap();
 
-        // Minimal arm64 Mach-O header
-        let macho_header: [u8; 32] = [
-            0xCF, 0xFA, 0xED, 0xFE, // Magic (64-bit)
-            0x0C, 0x00, 0x00, 0x01, // CPU type (ARM64)
-            0x00, 0x00, 0x00, 0x00, // CPU subtype
-            0x02, 0x00, 0x00, 0x00, // File type (MH_EXECUTE)
-            0x00, 0x00, 0x00, 0x00, // Number of load commands
-            0x00, 0x00, 0x00, 0x00, // Size of load commands
-            0x00, 0x00, 0x00, 0x00, // Flags
-            0x00, 0x00, 0x00, 0x00, // Reserved
-        ];
-        file.write_all(&macho_header).unwrap();
-        drop(file);
-
-        // Make executable
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let mut perms = fs::metadata(&binary_path).unwrap().permissions();
-            perms.set_mode(0o755);
-            fs::set_permissions(&binary_path, perms).unwrap();
-        }
-
-        // Sign it
-        let result = sign_with_hypervisor_entitlements(&binary_path);
-        // This may fail if the binary isn't valid enough for codesign,
-        // but we're testing that the function runs without panicking
-        if let Err(e) = &result {
-            eprintln!("Signing failed (expected for minimal test binary): {}", e);
-        }
+        assert!(is_signed(&binary_path).unwrap());
+        assert!(get_signature_info(&binary_path).unwrap().unwrap().is_adhoc);
+        let shown = Command::new("codesign")
+            .args(["--display", "--entitlements", "-", "--xml"])
+            .arg(&binary_path)
+            .output()
+            .unwrap();
+        let shown = String::from_utf8_lossy(&shown.stdout);
+        assert!(shown.contains("com.apple.security.hypervisor"), "{shown}");
     }
 
     #[test]

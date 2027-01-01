@@ -66,20 +66,25 @@ impl DnsFilter {
     /// Tries UDP first. If the upstream sets the TC (truncated) bit in the
     /// response, retries via TCP to retrieve the full answer.
     fn resolve_upstream(&self, raw_query: &[u8]) -> io::Result<Vec<u8>> {
-        let resp = self.resolve_upstream_udp(raw_query)?;
+        Self::resolve_at(&format!("{}:53", self.upstream), raw_query)
+    }
+
+    /// Resolve at `addr` (`ip:port`).
+    fn resolve_at(addr: &str, raw_query: &[u8]) -> io::Result<Vec<u8>> {
+        let resp = Self::resolve_udp(addr, raw_query)?;
         // TC bit is flags byte 2 bit 1. When set the response was truncated
         // and the caller should retry over TCP (RFC 1035 §4.2.1).
         if resp.len() >= 3 && resp[2] & 0x02 != 0 {
             tracing::debug!("upstream UDP response truncated (TC=1), retrying via TCP");
-            return self.resolve_upstream_tcp(raw_query);
+            return Self::resolve_tcp(addr, raw_query);
         }
         Ok(resp)
     }
 
-    fn resolve_upstream_udp(&self, raw_query: &[u8]) -> io::Result<Vec<u8>> {
+    fn resolve_udp(addr: &str, raw_query: &[u8]) -> io::Result<Vec<u8>> {
         let socket = UdpSocket::bind("0.0.0.0:0")?;
         socket.set_read_timeout(Some(std::time::Duration::from_secs(5)))?;
-        socket.send_to(raw_query, format!("{}:53", self.upstream))?;
+        socket.send_to(raw_query, addr)?;
         // 4096 bytes covers standard EDNS0 payloads; responses larger than
         // this will have TC=1 set by the upstream, triggering TCP retry.
         let mut buf = [0u8; 4096];
@@ -87,9 +92,9 @@ impl DnsFilter {
         Ok(buf[..len].to_vec())
     }
 
-    fn resolve_upstream_tcp(&self, raw_query: &[u8]) -> io::Result<Vec<u8>> {
+    fn resolve_tcp(addr: &str, raw_query: &[u8]) -> io::Result<Vec<u8>> {
         use std::net::{SocketAddr, TcpStream};
-        let addr: SocketAddr = format!("{}:53", self.upstream)
+        let addr: SocketAddr = addr
             .parse()
             .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
         let mut stream = TcpStream::connect_timeout(&addr, std::time::Duration::from_secs(5))?;
@@ -360,22 +365,48 @@ mod tests {
         assert_eq!(response[3] & 0x0F, 0x03); // RCODE=NXDOMAIN
     }
 
+    /// A truncated UDP answer is fetched again over TCP; a whole one is not.
     #[test]
-    fn test_tc_bit_detection() {
-        // Verify the TC (truncated) bit position: flags byte 2, bit 1 (0x02).
-        // A UDP response with TC=1 should trigger TCP retry in resolve_upstream.
-        let mut resp = build_query("example.com");
-        resp[2] = 0x80; // QR=1, TC=0
-        assert_eq!(resp[2] & 0x02, 0x00); // TC clear
+    fn truncated_udp_answer_is_retried_over_tcp() {
+        use std::net::TcpListener;
 
-        resp[2] |= 0x02; // Set TC=1
-        assert_eq!(resp[2] & 0x02, 0x02); // TC set — would trigger TCP retry
+        for (name, flags, want) in [
+            ("whole answer", 0x80, b"udp".as_slice()),
+            ("truncated answer", 0x82, b"tcp".as_slice()),
+        ] {
+            // The TCP retry goes to the same port, which another program may
+            // hold, so look for one that is free for both.
+            let (udp, tcp) = (0..20)
+                .find_map(|_| {
+                    let udp = UdpSocket::bind("127.0.0.1:0").unwrap();
+                    let tcp = TcpListener::bind(udp.local_addr().unwrap()).ok()?;
+                    Some((udp, tcp))
+                })
+                .expect("no port was free for both UDP and TCP");
+            let addr = udp.local_addr().unwrap();
+            let query = build_query("example.com");
 
-        // Sanity: NXDOMAIN and SERVFAIL responses have TC=0 (we build them).
-        let nxdomain = build_nxdomain(&build_query("example.com"));
-        assert_eq!(nxdomain[2] & 0x02, 0x00);
-        let servfail = build_servfail(&build_query("example.com"));
-        assert_eq!(servfail[2] & 0x02, 0x00);
+            let udp_answer = [&query[..2], &[flags], b"udp"].concat();
+            std::thread::spawn(move || {
+                let mut buf = [0u8; 512];
+                let (_, peer) = udp.recv_from(&mut buf).unwrap();
+                udp.send_to(&udp_answer, peer).unwrap();
+            });
+            let sent = query.clone();
+            std::thread::spawn(move || {
+                let (mut conn, _) = tcp.accept().unwrap();
+                let mut framed = vec![0u8; 2 + sent.len()];
+                conn.read_exact(&mut framed).unwrap();
+                assert_eq!(framed[2..], sent[..]);
+                let answer = [&sent[..2], &[0x80], b"tcp"].concat();
+                conn.write_all(&(answer.len() as u16).to_be_bytes())
+                    .unwrap();
+                conn.write_all(&answer).unwrap();
+            });
+
+            let got = DnsFilter::resolve_at(&addr.to_string(), &query).unwrap();
+            assert_eq!(&got[3..], want, "{name}");
+        }
     }
 
     #[test]

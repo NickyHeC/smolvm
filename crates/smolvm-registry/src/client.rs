@@ -4155,7 +4155,10 @@ mod http_tests {
             .await;
 
         let client = RegistryClient::new(server.uri().to_string());
-        let err = client.get_manifest("myrepo", "latest").await.unwrap_err();
+        let err = client
+            .get_manifest_raw("myrepo", "latest")
+            .await
+            .unwrap_err();
         assert!(
             matches!(err, RegistryError::ResponseTooLarge { .. }),
             "oversized manifest must be rejected, got {err:?}"

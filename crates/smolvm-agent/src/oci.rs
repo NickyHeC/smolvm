@@ -1362,7 +1362,7 @@ fn default_devices() -> Vec<OciDevice> {
             gid: Some(0),
         },
     ];
-    devices.extend(attached_disk_devices());
+    devices.extend(attached_disk_devices(std::path::Path::new("/sys/block")));
     devices
 }
 
@@ -1380,9 +1380,9 @@ fn default_devices() -> Vec<OciDevice> {
 /// the workload raw access would let it corrupt the ground it stands on.
 /// Everything past them was attached by the caller and is exactly what they
 /// asked to reach.
-fn attached_disk_devices() -> Vec<OciDevice> {
+fn attached_disk_devices(sys_block: &std::path::Path) -> Vec<OciDevice> {
     let mut out = Vec::new();
-    let Ok(entries) = std::fs::read_dir("/sys/block") else {
+    let Ok(entries) = std::fs::read_dir(sys_block) else {
         return out;
     };
     let mut names: Vec<String> = entries
@@ -1394,7 +1394,7 @@ fn attached_disk_devices() -> Vec<OciDevice> {
     names.sort();
     for name in names {
         // `/sys/block/<dev>/dev` holds "major:minor".
-        let Ok(raw) = std::fs::read_to_string(format!("/sys/block/{name}/dev")) else {
+        let Ok(raw) = std::fs::read_to_string(sys_block.join(&name).join("dev")) else {
             continue;
         };
         let Some((major, minor)) = raw.trim().split_once(':') else {
@@ -2533,17 +2533,27 @@ mod tests {
         assert!(!spec.process.env.contains(&"HOME=/".to_string()));
     }
 
+    /// A `/sys/block` holding the given disks, numbered in order from 254:0.
+    fn sys_block_with(disks: &[&str]) -> tempfile::TempDir {
+        let dir = tempfile::tempdir().unwrap();
+        for (minor, disk) in disks.iter().enumerate() {
+            std::fs::create_dir(dir.path().join(disk)).unwrap();
+            std::fs::write(dir.path().join(disk).join("dev"), format!("254:{minor}\n")).unwrap();
+        }
+        dir
+    }
+
     /// The machine's own storage and overlay disks must never be exposed to the
     /// container: raw access to them lets a workload corrupt the filesystem it
     /// is running on. Everything past `vdb` was attached by the caller.
     #[test]
     fn attached_disk_nodes_skip_the_machines_own_disks() {
-        let keep = |n: &str| n.starts_with("vd") && n > "vdb";
-        assert!(!keep("vda"), "storage disk stays out of the container");
-        assert!(!keep("vdb"), "overlay disk stays out of the container");
-        assert!(keep("vdc"), "the first attached disk is exposed");
-        assert!(keep("vdd"));
-        assert!(!keep("sda"), "only virtio disks are considered");
+        let sys_block = sys_block_with(&["vdd", "vda", "sda", "vdc", "vdb"]);
+        let paths: Vec<String> = attached_disk_devices(sys_block.path())
+            .into_iter()
+            .map(|d| d.path)
+            .collect();
+        assert_eq!(paths, ["/dev/vdc", "/dev/vdd"]);
     }
 
     /// Whatever `/sys/block` reports, the node must be a block device owned by
@@ -2551,13 +2561,15 @@ mod tests {
     /// image should be able to overwrite.
     #[test]
     fn attached_disk_nodes_are_root_owned_block_devices() {
-        for d in attached_disk_devices() {
-            assert_eq!(d.device_type, "b", "{}", d.path);
-            assert_eq!(d.file_mode, Some(0o600), "{}", d.path);
-            assert_eq!(d.uid, Some(0));
-            assert_eq!(d.gid, Some(0));
-            assert!(d.path.starts_with("/dev/vd"), "{}", d.path);
-        }
+        let sys_block = sys_block_with(&["vdc"]);
+        let devices = attached_disk_devices(sys_block.path());
+        assert_eq!(devices.len(), 1);
+        let d = &devices[0];
+        assert_eq!(d.device_type, "b");
+        assert_eq!((d.major, d.minor), (254, 0));
+        assert_eq!(d.file_mode, Some(0o600));
+        assert_eq!(d.uid, Some(0));
+        assert_eq!(d.gid, Some(0));
     }
 
     #[test]

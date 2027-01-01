@@ -571,16 +571,7 @@ impl ServeStartCmd {
             .build()
             .map_err(smolvm::error::Error::Io)?;
 
-        let result =
-            runtime.block_on(async move { self.run_server(listen_target, tls, exposure).await });
-        // A request dropped at the end of the grace can leave its agent call
-        // running on a blocking thread: a buffered exec waits there for its
-        // command to finish. Dropping the runtime waits for every such thread
-        // without limit, which kept a stopped server's process alive, and its
-        // replacement from starting, until the abandoned command ended. Give
-        // blocking work a brief moment, then exit regardless.
-        runtime.shutdown_timeout(BLOCKING_WORK_EXIT_WAIT);
-        result
+        block_on_then_exit(runtime, self.run_server(listen_target, tls, exposure))
     }
 
     async fn run_server(
@@ -1466,6 +1457,23 @@ fn serve_peers(addr: SocketAddr) -> Result<()> {
     Ok(())
 }
 
+/// Run the server to its end on `runtime`, then shut the runtime down.
+///
+/// A request dropped at the end of the grace can leave its agent call running on
+/// a blocking thread: a buffered exec waits there for its command to finish.
+/// Dropping the runtime waits for every such thread without limit, which kept a
+/// stopped server's process alive, and its replacement from starting, until the
+/// abandoned command ended. Give blocking work a brief moment, then exit
+/// regardless.
+fn block_on_then_exit<F: std::future::Future>(
+    runtime: tokio::runtime::Runtime,
+    server: F,
+) -> F::Output {
+    let result = runtime.block_on(server);
+    runtime.shutdown_timeout(BLOCKING_WORK_EXIT_WAIT);
+    result
+}
+
 /// Start the HTTPS server's graceful shutdown when `signal` resolves: stop
 /// accepting, then give in-flight requests `grace` before dropping them.
 fn arm_graceful_shutdown<S>(handle: axum_server::Handle, signal: S, grace: std::time::Duration)
@@ -1923,12 +1931,11 @@ mod tests {
             .enable_all()
             .build()
             .unwrap();
-        runtime.block_on(async {
+        let started = Instant::now();
+        super::block_on_then_exit(runtime, async {
             tokio::task::spawn_blocking(|| std::thread::sleep(Duration::from_secs(60)));
             tokio::time::sleep(Duration::from_millis(50)).await;
         });
-        let started = Instant::now();
-        runtime.shutdown_timeout(super::BLOCKING_WORK_EXIT_WAIT);
         assert!(
             started.elapsed() < super::BLOCKING_WORK_EXIT_WAIT + Duration::from_secs(1),
             "exit waited {:?}",

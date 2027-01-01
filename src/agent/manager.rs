@@ -7896,7 +7896,9 @@ mod tests {
     #[test]
     fn vm_dir_hash_is_deterministic() {
         // Stability guarantee: the same name always maps to the same hash.
-        // Callers rely on this to locate existing VM data across processes.
+        // Callers rely on this to locate existing VM data across processes, and
+        // an upgrade that changed the value would lose every existing machine.
+        assert_eq!(vm_dir_hash("default"), "37a8eec1ce19687d");
         assert_eq!(vm_dir_hash("sandbox-1"), vm_dir_hash("sandbox-1"));
         assert_eq!(vm_dir_hash("default"), vm_dir_hash("default"));
     }
