@@ -7003,78 +7003,37 @@ tmpfs /tmp tmpfs rw 0 0
         );
     }
 
-    /// Pausing a machine takes a second sibling lock, which its deletion must
-    /// not leave behind either.
-    #[test]
-    fn an_orphaned_pause_operation_lock_is_swept() {
-        if !crate::test_support::in_own_process!() {
-            return;
-        }
-        let dir = tempfile::tempdir().unwrap();
-        let gone = dir.path().join(".gone.fork-operation.pause-operation.lock");
-        let alive = dir
-            .path()
-            .join(".alive.fork-operation.pause-operation.lock");
-        std::fs::write(&gone, b"").unwrap();
-        std::fs::write(&alive, b"").unwrap();
-        std::fs::create_dir_all(dir.path().join(crate::agent::vm_dir_hash("alive"))).unwrap();
-
-        prune_orphaned_fork_source_locks_in(dir.path());
-
-        assert!(
-            !gone.exists(),
-            "a pause lock whose machine is gone must be removed"
-        );
-        assert!(
-            alive.exists(),
-            "a live machine's pause lock must not be swept"
-        );
-    }
-
-    /// An in-flight pause or resume holds its lock after the machine is gone
-    /// as well, and the sweep must leave it to them.
-    #[cfg(unix)]
-    #[test]
-    fn a_held_pause_operation_lock_is_never_swept() {
-        if !crate::test_support::in_own_process!() {
-            return;
-        }
-        let dir = tempfile::tempdir().unwrap();
-        let lock = dir.path().join(".busy.fork-operation.pause-operation.lock");
-        std::fs::write(&lock, b"").unwrap();
-        let held = ForkSourceLock::acquire_at(&lock).unwrap();
-
-        prune_orphaned_fork_source_locks_in(dir.path());
-
-        assert!(lock.exists(), "an in-flight pause's lock must not be swept");
-        drop(held);
-        prune_orphaned_fork_source_locks_in(dir.path());
-        assert!(!lock.exists(), "once released it is sweepable");
-    }
-
-    /// A machine that still exists is still forkable, so its lock must survive.
+    /// A machine that still exists is still forkable, so its locks must survive.
     /// The data directory is hash-named, so the sweep has to hash the recovered
-    /// name rather than look for a directory called after it.
+    /// name. Pausing takes a second sibling lock, swept by the same rule.
     #[test]
-    fn a_live_machines_lock_survives_the_sweep() {
+    fn only_a_live_machines_locks_survive_the_sweep() {
         if !crate::test_support::in_own_process!() {
             return;
         }
         let dir = tempfile::tempdir().unwrap();
-        let lock = dir.path().join(".alive.fork-operation.lock");
-        std::fs::write(&lock, b"").unwrap();
+        let cases = [
+            (".alive.fork-operation.lock", true),
+            (".alive.fork-operation.pause-operation.lock", true),
+            (".gone.fork-operation.pause-operation.lock", false),
+        ];
+        for (lock, _) in cases {
+            std::fs::write(dir.path().join(lock), b"").unwrap();
+        }
         std::fs::create_dir_all(dir.path().join(crate::agent::vm_dir_hash("alive"))).unwrap();
 
         prune_orphaned_fork_source_locks_in(dir.path());
 
-        assert!(lock.exists(), "a live machine's lock must not be swept");
+        for (lock, survives) in cases {
+            assert_eq!(dir.path().join(lock).exists(), survives, "{lock}");
+        }
     }
 
     /// The race the sibling placement exists to prevent: unlinking a lock that a
-    /// fork is holding would let the next fork create a fresh inode and run in
-    /// parallel. Holding it must therefore veto the sweep even when the machine
-    /// directory is already gone -- which is exactly the ordering a delete
-    /// racing an in-flight fork produces.
+    /// fork, pause or resume is holding would let the next one create a fresh
+    /// inode and run in parallel. Holding it must therefore veto the sweep even
+    /// when the machine directory is already gone -- which is exactly the
+    /// ordering a delete racing an in-flight fork produces.
     ///
     /// Note this holds *within* one process too: flock conflicts with the holder
     /// across a second descriptor, not just across processes. `delete_vm` takes
@@ -7087,16 +7046,21 @@ tmpfs /tmp tmpfs rw 0 0
             return;
         }
         let dir = tempfile::tempdir().unwrap();
-        let lock = dir.path().join(".busy.fork-operation.lock");
-        std::fs::write(&lock, b"").unwrap();
-        let held = ForkSourceLock::acquire_at(&lock).unwrap();
+        for name in [
+            ".busy.fork-operation.lock",
+            ".busy.fork-operation.pause-operation.lock",
+        ] {
+            let lock = dir.path().join(name);
+            std::fs::write(&lock, b"").unwrap();
+            let held = ForkSourceLock::acquire_at(&lock).unwrap();
 
-        prune_orphaned_fork_source_locks_in(dir.path());
+            prune_orphaned_fork_source_locks_in(dir.path());
 
-        assert!(lock.exists(), "an in-flight fork's lock must not be swept");
-        drop(held);
-        prune_orphaned_fork_source_locks_in(dir.path());
-        assert!(!lock.exists(), "once released it is sweepable");
+            assert!(lock.exists(), "{name}: swept while held");
+            drop(held);
+            prune_orphaned_fork_source_locks_in(dir.path());
+            assert!(!lock.exists(), "{name}: once released it is sweepable");
+        }
     }
 
     /// Unrelated files sharing the directory must be left alone -- the sweep

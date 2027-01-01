@@ -5368,9 +5368,20 @@ mod read_cap_tests {
     }
 
     #[test]
-    fn read_cap_terminator_returns_full_buffer() {
-        let out = drive(vec![chunk(100, false), chunk(50, true)]).unwrap();
-        assert_eq!(out.len(), 150);
+    fn read_cap_accepts_up_to_the_limit() {
+        for (name, chunks, want) in [
+            ("two chunks", vec![chunk(100, false), chunk(50, true)], 150),
+            ("empty last", vec![chunk(100, false), chunk(0, true)], 100),
+            // Only a total above the cap is rejected.
+            (
+                "exactly the cap",
+                vec![chunk(TEST_CAP as usize, true)],
+                TEST_CAP as usize,
+            ),
+        ] {
+            let out = drive(chunks).unwrap_or_else(|e| panic!("{name}: {e}"));
+            assert_eq!(out.len(), want, "{name}");
+        }
     }
 
     // Pack export reads back a layer smolvm asked the guest to produce, not a
@@ -5401,57 +5412,45 @@ mod read_cap_tests {
     }
 
     #[test]
-    fn read_cap_empty_terminator_is_valid_eof() {
-        let out = drive(vec![chunk(100, false), chunk(0, true)]).unwrap();
-        assert_eq!(out.len(), 100);
-    }
-
-    #[test]
-    fn read_cap_rejects_single_chunk_at_or_above_limit() {
-        // Single chunk that on its own pushes past the cap. We're at
-        // 1024-byte cap so this chunk is 1025 bytes — trivial to
-        // allocate in tests, exercises the same arithmetic that
-        // would catch a 4 GiB+ chunk in production.
-        let err = drive(vec![chunk(TEST_CAP as usize + 1, true)]).unwrap_err();
-        let msg = format!("{}", err);
-        assert!(
-            msg.contains("exceeding") && msg.contains("byte cap"),
-            "expected size-cap error, got: {}",
-            msg
-        );
-    }
-
-    #[test]
-    fn read_cap_rejects_when_accumulated_chunks_exceed_limit() {
-        // Two chunks under the cap individually but exceeding it
-        // combined. This is the realistic exhaustion vector — a
-        // misbehaving guest streaming "fine-sized" chunks forever.
+    fn read_cap_rejects_bad_streams() {
         let half = (TEST_CAP / 2) as usize;
-        let err = drive(vec![
-            chunk(half, false),
-            chunk(half, false),
-            chunk(half, false), // would push past the cap
-        ])
-        .unwrap_err();
-        assert!(format!("{}", err).contains("byte cap"));
-    }
-
-    #[test]
-    fn read_cap_chunk_at_exactly_limit_is_accepted() {
-        // Boundary: a chunk that lands the accumulated total at
-        // exactly the cap is fine. Only > cap is rejected.
-        let out = drive(vec![chunk(TEST_CAP as usize, true)]).unwrap();
-        assert_eq!(out.len(), TEST_CAP as usize);
-    }
-
-    #[test]
-    fn read_cap_propagates_agent_error_response() {
-        let err = drive(vec![AgentResponse::Error {
-            message: "no such file".to_string(),
-            code: None,
-        }])
-        .unwrap_err();
-        assert!(format!("{}", err).contains("no such file"));
+        for (name, responses, want) in [
+            (
+                "one chunk above the cap",
+                vec![chunk(TEST_CAP as usize + 1, true)],
+                &["exceeding", "byte cap"][..],
+            ),
+            (
+                // The realistic exhaustion vector: a misbehaving guest that
+                // streams small chunks forever.
+                "small chunks that add up",
+                vec![chunk(half, false), chunk(half, false), chunk(half, false)],
+                &["byte cap"],
+            ),
+            (
+                "agent error",
+                vec![AgentResponse::Error {
+                    message: "no such file".to_string(),
+                    code: None,
+                }],
+                &["no such file"],
+            ),
+            (
+                "unexpected response",
+                vec![AgentResponse::Pong {
+                    version: 1,
+                    capabilities: vec![],
+                }],
+                &["unexpected response"],
+            ),
+        ] {
+            let Err(err) = drive(responses) else {
+                panic!("{name}: accepted");
+            };
+            for part in want {
+                assert!(err.to_string().contains(part), "{name}: {err}");
+            }
+        }
     }
 
     #[test]
@@ -5478,16 +5477,6 @@ mod read_cap_tests {
             crate::api::error::ApiError::from(err),
             crate::api::error::ApiError::Internal(_)
         ));
-    }
-
-    #[test]
-    fn read_cap_rejects_unexpected_response_type() {
-        let err = drive(vec![AgentResponse::Pong {
-            version: 1,
-            capabilities: vec![],
-        }])
-        .unwrap_err();
-        assert!(format!("{}", err).contains("unexpected response"));
     }
 }
 
@@ -7157,30 +7146,27 @@ mod term_default_tests {
     }
 
     #[test]
-    fn pty_session_gets_a_term() {
-        // Without this the guest shell's line editor cannot redraw, and backspace
-        // appears to advance the cursor instead of deleting.
-        let env = with_term_default(vec![], true);
-        assert_eq!(term_of(&env), Some("xterm-256color"));
-    }
-
-    #[test]
-    fn caller_supplied_term_is_kept() {
-        let env = with_term_default(
-            vec![("TERM".to_string(), "screen-256color".to_string())],
-            true,
-        );
-        assert_eq!(term_of(&env), Some("screen-256color"));
-        assert_eq!(env.len(), 1, "must not append a second TERM");
-    }
-
-    #[test]
-    fn non_tty_exec_is_untouched() {
-        // A piped exec has no terminal to describe; adding TERM there would make
-        // programs emit escape sequences into what is usually captured output.
-        let env = with_term_default(vec![("A".to_string(), "b".to_string())], false);
-        assert_eq!(term_of(&env), None);
-        assert_eq!(env.len(), 1);
+    fn term_is_added_only_where_it_is_missing_on_a_tty() {
+        for (name, env, tty, term, len) in [
+            // Without TERM the guest shell's line editor cannot redraw, and
+            // backspace appears to advance the cursor instead of deleting.
+            ("tty without TERM", None, true, Some("xterm-256color"), 1),
+            (
+                "tty with TERM",
+                Some(("TERM", "screen-256color")),
+                true,
+                Some("screen-256color"),
+                1,
+            ),
+            // A piped exec has no terminal to describe; TERM there would make
+            // programs write escape sequences into captured output.
+            ("no tty", Some(("A", "b")), false, None, 1),
+        ] {
+            let env = env.map(|(k, v)| (k.to_string(), v.to_string()));
+            let env = with_term_default(env.into_iter().collect(), tty);
+            assert_eq!(term_of(&env), term, "{name}");
+            assert_eq!(env.len(), len, "{name}: {env:?}");
+        }
     }
 }
 
@@ -7387,31 +7373,18 @@ mod flatten_timeout_tests {
     }
 
     #[test]
-    fn defaults_to_900_seconds_without_env() {
-        with_env(None, || {
-            assert_eq!(
-                flatten_timeout(),
-                Duration::from_secs(FLATTEN_TIMEOUT_DEFAULT_SECS)
-            );
-        });
-    }
-
-    #[test]
-    fn honors_a_valid_override() {
-        with_env(Some("3600"), || {
-            assert_eq!(flatten_timeout(), Duration::from_secs(3600));
-        });
-    }
-
-    #[test]
-    fn rejects_zero_unparsable_and_empty_values() {
-        for bad in ["0", "-5", "abc", "", "  "] {
-            with_env(Some(bad), || {
-                assert_eq!(
-                    flatten_timeout(),
-                    Duration::from_secs(FLATTEN_TIMEOUT_DEFAULT_SECS),
-                    "value {bad:?} must fall back to the default"
-                );
+    fn only_a_positive_number_overrides_the_default() {
+        for (name, value, want) in [
+            ("unset", None, FLATTEN_TIMEOUT_DEFAULT_SECS),
+            ("valid", Some("3600"), 3600),
+            ("zero", Some("0"), FLATTEN_TIMEOUT_DEFAULT_SECS),
+            ("negative", Some("-5"), FLATTEN_TIMEOUT_DEFAULT_SECS),
+            ("letters", Some("abc"), FLATTEN_TIMEOUT_DEFAULT_SECS),
+            ("empty", Some(""), FLATTEN_TIMEOUT_DEFAULT_SECS),
+            ("blank", Some("  "), FLATTEN_TIMEOUT_DEFAULT_SECS),
+        ] {
+            with_env(value, || {
+                assert_eq!(flatten_timeout(), Duration::from_secs(want), "{name}");
             });
         }
     }

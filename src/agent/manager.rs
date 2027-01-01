@@ -7883,12 +7883,63 @@ mod tests {
     }
 
     #[test]
-    fn boot_failure_native_crash_gets_dll_hint() {
-        // 0xC0000005 (access violation) — a mismatched/corrupt DLL, not whatever
-        // benign WARN was logged last. The hint must name the DLLs + WHP.
-        let r = boot_failure_reason(Some(0xC000_0005u32 as i32), None, None);
-        assert!(r.contains("0xC0000005"), "{r}");
-        assert!(r.contains("krun.dll") && r.contains("WHP"), "{r}");
+    fn boot_failure_names_the_cause() {
+        for (name, code, log, want) in [
+            (
+                // An access violation is a mismatched or corrupt DLL, so the
+                // hint must name the DLLs and WHP.
+                "native crash",
+                0xC000_0005u32 as i32,
+                None,
+                &["0xC0000005", "krun.dll", "WHP"][..],
+            ),
+            (
+                // Real failures often say neither "error" nor "panic"; the last
+                // non-empty line must surface anyway.
+                "log without an error keyword",
+                1,
+                Some("agent operation failed: load libkrun: symbol not found: krun_add_disk2\n"),
+                &["krun_add_disk2", "code 1"],
+            ),
+            (
+                // The dynamic loader's own words, before the boot process runs.
+                "host glibc too old",
+                127,
+                Some(
+                    "/v/smol/smol-vmm: /lib64/libm.so.6: version `GLIBC_2.29' not found \
+                     (required by /v/smol/smol-vmm)\n",
+                ),
+                &[
+                    "GLIBC_2.29' not found",
+                    "releases need glibc 2.28 or newer",
+                    "code 127",
+                ],
+            ),
+            (
+                "host kvm out of memory",
+                1,
+                Some(
+                    "[ERROR krun_vmm::linux::vstate] Failure during vcpu run: \
+                     Cannot allocate memory (os error 12)",
+                ),
+                &["affected-host KVM first-run bug", "916b7f42b3b3"],
+            ),
+            // A signalled exit (128 + signal) leaves no message and no core to
+            // look at, so the signal is named.
+            ("SIGSEGV", 128 + 11, None, &["SIGSEGV"]),
+            (
+                "SIGABRT with a log",
+                128 + 6,
+                Some("virgl: something broke\n"),
+                &["SIGABRT", "virgl: something broke"],
+            ),
+            ("plain exit code", 3, None, &["exited (code 3)"]),
+        ] {
+            let reason = boot_failure_reason(Some(code), log, None);
+            for part in want {
+                assert!(reason.contains(part), "{name}: no {part:?} in {reason}");
+            }
+        }
     }
 
     #[test]
@@ -7898,55 +7949,6 @@ mod tests {
         let r = boot_failure_reason(Some(1), Some(log), None);
         assert!(r.contains("kernel not found"), "{r}");
         assert!(!r.starts_with("WARN"), "{r}");
-    }
-
-    #[test]
-    fn boot_failure_surfaces_log_without_error_keyword() {
-        // Real field failures ("agent operation failed: load libkrun: symbol
-        // not found: krun_add_disk2", "find libraries: libkrun/libkrunfw not
-        // found… set SMOLVM_LIB_DIR") contain neither "error" nor "panic";
-        // the last non-empty log line must surface anyway.
-        let log = "agent operation failed: load libkrun: symbol not found: krun_add_disk2\n";
-        let r = boot_failure_reason(Some(1), Some(log), None);
-        assert!(r.contains("krun_add_disk2"), "{r}");
-        assert!(r.contains("code 1"), "{r}");
-    }
-
-    #[test]
-    fn boot_failure_names_a_host_glibc_older_than_the_build() {
-        // The dynamic loader's own words, captured before the boot process runs.
-        let log = "/v/smol/smol-vmm: /lib64/libm.so.6: version `GLIBC_2.29' not found (required by /v/smol/smol-vmm)\n";
-        let r = boot_failure_reason(Some(127), Some(log), None);
-        assert!(r.contains("GLIBC_2.29' not found"), "{r}");
-        assert!(r.contains("releases need glibc 2.28 or newer"), "{r}");
-        assert!(r.contains("code 127"), "{r}");
-    }
-
-    #[test]
-    fn boot_failure_identifies_the_affected_host_kvm_enomem() {
-        let log = "[ERROR krun_vmm::linux::vstate] Failure during vcpu run: Cannot allocate memory (os error 12)";
-        let reason = boot_failure_reason(Some(1), Some(log), None);
-        assert!(
-            reason.contains("affected-host KVM first-run bug"),
-            "{reason}"
-        );
-        assert!(reason.contains("916b7f42b3b3"), "{reason}");
-    }
-
-    /// A signalled exit (128 + signal, as try_wait reports it) is named, since
-    /// a VM killed by a signal leaves no message and no core to look at.
-    #[test]
-    fn boot_failure_names_the_fatal_signal() {
-        let r = boot_failure_reason(Some(128 + 11), None, None);
-        assert!(r.contains("SIGSEGV"), "got: {r}");
-        let r = boot_failure_reason(Some(128 + 6), Some("virgl: something broke\n"), None);
-        assert!(
-            r.contains("SIGABRT") && r.contains("virgl: something broke"),
-            "got: {r}"
-        );
-        // Plain exit codes keep their existing wording.
-        let r = boot_failure_reason(Some(3), None, None);
-        assert!(r.contains("exited (code 3)"), "got: {r}");
     }
 
     // Issue #942: since v1.14.0 the guest console is captured to
