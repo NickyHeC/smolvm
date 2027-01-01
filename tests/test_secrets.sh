@@ -109,7 +109,13 @@ test_plaintext_not_in_db() {
     # The ref NAME may legitimately appear in the record; the VALUE must not.
     local db leaked=0
     db=$(find "$HOME" -name 'smolvm.db' -path '*smolvm/server/*' 2>/dev/null | head -1)
-    if [[ -n "$db" ]] && strings "$db" 2>/dev/null | grep -qF "$SECRET_VALUE"; then
+    if [[ -z "$db" ]]; then
+        cleanup_vm "$vm"
+        echo "no machine database found under $HOME to search"
+        return 1
+    fi
+    # The glob takes in the write-ahead log, which holds the latest writes.
+    if grep -aqF -- "$SECRET_VALUE" "$db"*; then
         leaked=1
         log_info "LEAK: plaintext secret found in DB at $db"
     fi

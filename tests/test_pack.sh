@@ -80,10 +80,10 @@ test_pack_alpine() {
     result=$($SMOLVM pack create --image alpine:latest -o "$output" 2>&1)
 
     # Binary should exist
-    [[ -f "$output" ]]
+    [[ -f "$output" ]] || { echo "no packed binary: $result"; return 1; }
 
     # Sidecar should exist
-    [[ -f "$output.smolmachine" ]]
+    [[ -f "$output.smolmachine" ]] || { echo "no sidecar: $result"; return 1; }
 
     # Binary should be executable
     [[ -x "$output" ]]
@@ -112,15 +112,15 @@ test_pack_with_platform() {
         host_arch="linux/amd64"
     fi
 
-    $SMOLVM pack create --image alpine:latest -o "$output" --oci-platform "$host_arch" 2>&1
+    $SMOLVM pack create --image alpine:latest -o "$output" --oci-platform "$host_arch" 2>&1 || return 1
 
     # Binary should exist
-    [[ -f "$output" ]]
+    [[ -f "$output" ]] || return 1
 
     # Verify manifest shows correct platform
     local info
     info=$("$output" info 2>&1)
-    [[ "$info" == *"Platform:"* ]]
+    echo "$info" | grep -qE "^Platform: +$host_arch$"
 }
 
 # =============================================================================

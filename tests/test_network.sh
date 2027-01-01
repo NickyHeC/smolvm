@@ -360,10 +360,11 @@ test_machine_dns_filter_blocks_resolution() {
     local exit_code_allowed=0
     $SMOLVM machine exec --name "$vm_name" -- nslookup one.one.one.one 1.1.1.1 2>&1 || exit_code_allowed=$?
 
-    # Resolving a non-allowed domain should fail (DNS proxy returns NXDOMAIN,
+    # Resolving a non-allowed domain should fail; the name must exist, or this
+    # passes with the filter off (DNS proxy returns NXDOMAIN,
     # or if agent doesn't have DNS proxy, TSI still blocks the IP)
     local exit_code_blocked=0
-    $SMOLVM machine exec --name "$vm_name" -- nslookup attacker-test.example 2>&1 || exit_code_blocked=$?
+    $SMOLVM machine exec --name "$vm_name" -- nslookup example.com 2>&1 || exit_code_blocked=$?
 
     $SMOLVM machine stop --name "$vm_name" 2>/dev/null || true
     delete_machine_checked "$vm_name" || return 1

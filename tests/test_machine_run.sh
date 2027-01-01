@@ -460,10 +460,11 @@ EOF
 }
 
 test_machine_run_timeout() {
-    local output
-    output=$($SMOLVM machine run --net --timeout 5s --image alpine:latest -- sleep 60 2>&1 || true)
-    # Should be killed before 60s
-    [[ "$output" == *"timed out"* ]] || [[ "$output" == *"Killed"* ]] || [[ $? -ne 0 ]]
+    local output exit_code=0
+    output=$($SMOLVM machine run --net --timeout 5s --image alpine:latest -- sleep 60 2>&1) || exit_code=$?
+    # A command that outlives its timeout is killed and reported as 124.
+    [[ $exit_code -eq 124 ]] || { echo "expected exit 124, got $exit_code: $output"; return 1; }
+    [[ "$output" == *"timed out"* ]]
 }
 
 test_machine_run_pipeline() {
@@ -477,24 +478,27 @@ test_machine_run_cmd_not_found() {
 }
 
 test_ephemeral_vm_tracking() {
-    # Ephemeral machine run should appear in list while running, disappear after exit
+    # A machine run without -d must leave the list once it exits
     local result
     result=$(run_with_timeout 30 $SMOLVM machine run --net --image alpine -- echo "ephemeral-tracking-test" 2>&1)
     local exit_code=$?
     [[ $exit_code -eq 124 ]] && { echo "TIMEOUT"; return 1; }
     [[ "$result" == *"ephemeral-tracking-test"* ]] || { echo "Command failed: $result"; return 1; }
 
-    # After clean exit, the ephemeral record should be gone
-    local list_result
-    list_result=$($SMOLVM machine ls 2>&1)
-    # Should NOT contain any ephemeral VMs from this run (they deregister on exit)
-    if echo "$list_result" | grep -q "(eph).*running"; then
-        echo "Ephemeral VM still in list after clean exit"
-        return 1
-    fi
+    local name
+    name=$(echo "$result" | sed -n 's/.*Starting ephemeral machine (\(.*\)).*/\1/p')
+    [[ -n "$name" ]] || { echo "run did not print its machine name: $result"; return 1; }
 
-    # Verify orphan cleanup works: list should not error
-    [[ $? -eq 0 ]]
+    # A detached helper cleans up after the run returns, so allow it a moment.
+    local list_result
+    for _ in $(seq 1 10); do
+        list_result=$($SMOLVM machine ls 2>&1) || { echo "list failed: $list_result"; return 1; }
+        [[ "$list_result" == *"$name"* ]] || return 0
+        sleep 1
+    done
+    echo "Ephemeral VM still in list after clean exit"
+    $SMOLVM machine delete --name "$name" -f 2>/dev/null || true
+    return 1
 }
 
 test_ephemeral_shows_in_list_while_running() {

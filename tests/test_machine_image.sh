@@ -175,14 +175,16 @@ test_create_with_image_and_env() {
         return 1
     }
 
-    # Verify workdir was persisted (init commands run in /tmp)
-    local pwd_result
-    pwd_result=$(run_with_timeout 30 $SMOLVM machine exec --name "$vm_name" -- pwd 2>&1)
+    # Both settings must reach a later exec
+    local result
+    result=$(run_with_timeout 30 $SMOLVM machine exec --name "$vm_name" -- sh -c 'echo "$PWD $TEST_VAR"' 2>&1)
     [[ $? -eq 124 ]] && { echo "TIMEOUT"; $SMOLVM machine stop --name "$vm_name" 2>/dev/null; $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null; return 1; }
 
     # Cleanup
     $SMOLVM machine stop --name "$vm_name" 2>/dev/null
     $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null
+
+    [[ "$result" == *"/tmp from_create"* ]] || { echo "expected '/tmp from_create', got: $result"; return 1; }
 }
 
 test_update_settings_applied_on_start() {

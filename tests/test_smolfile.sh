@@ -348,9 +348,9 @@ EOF
     $SMOLVM machine create --name "$vm_name" --smolfile "$SMOLFILE_TMPDIR/Smolfile.basic" 2>&1 || return 1
 
     # Verify config was applied
-    local list_output
-    list_output=$($SMOLVM machine ls --json 2>&1)
-    if [[ "$list_output" != *'"cpus": 2'* ]] || [[ "$list_output" != *'"memory_mib": 1024'* ]]; then
+    local config
+    config=$($SMOLVM machine status --name "$vm_name" --json 2>&1)
+    if [[ "$config" != *'"cpus": 2'* ]] || [[ "$config" != *'"memory_mib": 1024'* ]]; then
         echo "Smolfile cpus/memory not applied"
         cleanup_vm "$vm_name"
         return 1
@@ -400,13 +400,13 @@ EOF
     # CLI --mem should override Smolfile memory
     $SMOLVM machine create --name "$vm_name" --smolfile "$SMOLFILE_TMPDIR/Smolfile.override" --mem 1024 2>&1 || return 1
 
-    local list_output
-    list_output=$($SMOLVM machine ls --json 2>&1)
+    local config
+    config=$($SMOLVM machine status --name "$vm_name" --json 2>&1)
 
     cleanup_vm "$vm_name"
 
     # mem should be 1024 (CLI override), cpus should be 2 (from Smolfile)
-    [[ "$list_output" == *'"memory_mib": 1024'* ]] && [[ "$list_output" == *'"cpus": 2'* ]]
+    [[ "$config" == *'"memory_mib": 1024'* ]] && [[ "$config" == *'"cpus": 2'* ]]
 }
 
 test_smolfile_cli_extends_init() {
@@ -512,15 +512,15 @@ EOF
     (cd "$SMOLFILE_TMPDIR" && $SMOLVM machine create --name "$vm_name" 2>&1) || return 1
 
     # Verify default config was used (not Smolfile config)
-    local list_output
-    list_output=$($SMOLVM machine ls --json 2>&1)
+    local config
+    config=$($SMOLVM machine status --name "$vm_name" --json 2>&1)
 
     cleanup_vm "$vm_name"
 
     # cpus should be default (4), not overridden by the Smolfile's cpus=4
     # Since default and Smolfile value happen to match, also verify memory
     # wasn't overridden (default 8192 vs Smolfile 2048)
-    [[ "$list_output" == *'"memory_mib": 8192'* ]]
+    [[ "$config" == *'"memory_mib": 8192'* ]]
 }
 
 # =============================================================================
@@ -542,11 +542,11 @@ EOF
     $SMOLVM machine create --name "$vm_name" --smolfile "$SMOLFILE_TMPDIR/Smolfile.image" 2>&1 || return 1
 
     # Verify image is persisted in the record
-    local list_output
-    list_output=$($SMOLVM machine ls --json 2>&1)
+    local config
+    config=$($SMOLVM machine status --name "$vm_name" --json 2>&1)
 
     cleanup_vm "$vm_name"
-    [[ "$list_output" == *"alpine:latest"* ]]
+    [[ "$config" == *"alpine:latest"* ]]
 }
 
 test_smolfile_entrypoint_field() {

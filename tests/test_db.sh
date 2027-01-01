@@ -30,14 +30,9 @@ test_db_persistence_across_restart() {
     $SMOLVM machine create --name "$vm_name" --cpus 2 --mem 1024 2>&1
 
     # Verify it was created with correct config
-    local list_output
-    list_output=$($SMOLVM machine ls --json 2>&1)
-    if [[ "$list_output" != *"$vm_name"* ]]; then
-        echo "VM was not created"
-        return 1
-    fi
-
-    if [[ "$list_output" != *'"cpus": 2'* ]] || [[ "$list_output" != *'"memory_mib": 1024'* ]]; then
+    local config
+    config=$($SMOLVM machine status --name "$vm_name" --json 2>&1)
+    if [[ "$config" != *'"cpus": 2'* ]] || [[ "$config" != *'"memory_mib": 1024'* ]]; then
         echo "VM configuration not persisted correctly"
         $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null || true
         return 1
@@ -59,7 +54,7 @@ test_db_vm_state_update() {
 
     # Check initial state is "created"
     local initial_state
-    initial_state=$($SMOLVM machine ls --json 2>&1)
+    initial_state=$($SMOLVM machine status --name "$vm_name" --json 2>&1)
     if [[ "$initial_state" != *'"state": "created"'* ]]; then
         echo "Initial state should be 'created'"
         $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null || true
@@ -71,7 +66,7 @@ test_db_vm_state_update() {
 
     # Check state changed to "running"
     local running_state
-    running_state=$($SMOLVM machine ls --json 2>&1)
+    running_state=$($SMOLVM machine status --name "$vm_name" --json 2>&1)
     if [[ "$running_state" != *'"state": "running"'* ]]; then
         echo "State should be 'running' after start"
         $SMOLVM machine stop --name "$vm_name" 2>/dev/null || true
@@ -84,7 +79,7 @@ test_db_vm_state_update() {
 
     # Check state changed to "stopped"
     local stopped_state
-    stopped_state=$($SMOLVM machine ls --json 2>&1)
+    stopped_state=$($SMOLVM machine status --name "$vm_name" --json 2>&1)
 
     # Clean up
     delete_machine_checked "$vm_name" || return 1
@@ -125,15 +120,17 @@ test_db_default_vm_appears_in_list_on_start() {
     # Start the default VM (no name)
     $SMOLVM machine start 2>&1 || return 1
 
-    # Verify "default" appears in machine ls --json as running
+    # Verify "default" appears in machine ls --json and is running
     local list_output
     list_output=$($SMOLVM machine ls --json 2>&1)
+    local status_output
+    status_output=$($SMOLVM machine status --name default --json 2>&1)
 
     # Clean up
     $SMOLVM machine stop 2>/dev/null || true
 
     [[ "$list_output" == *'"name": "default"'* ]] && \
-    [[ "$list_output" == *'"state": "running"'* ]]
+    [[ "$status_output" == *'"state": "running"'* ]]
 }
 
 test_db_default_vm_shows_stopped_after_stop() {
@@ -144,11 +141,10 @@ test_db_default_vm_shows_stopped_after_stop() {
     $SMOLVM machine stop 2>&1 || return 1
 
     # Verify "default" shows as stopped
-    local list_output
-    list_output=$($SMOLVM machine ls --json 2>&1)
+    local status_output
+    status_output=$($SMOLVM machine status --name default --json 2>&1)
 
-    [[ "$list_output" == *'"name": "default"'* ]] && \
-    [[ "$list_output" == *'"state": "stopped"'* ]]
+    [[ "$status_output" == *'"state": "stopped"'* ]]
 }
 
 test_db_default_vm_state_transitions() {
@@ -159,7 +155,7 @@ test_db_default_vm_state_transitions() {
 
     # Check running state
     local running_state
-    running_state=$($SMOLVM machine ls --json 2>&1)
+    running_state=$($SMOLVM machine status --name default --json 2>&1)
     if [[ "$running_state" != *'"state": "running"'* ]]; then
         echo "State should be 'running' after start"
         $SMOLVM machine stop 2>/dev/null || true
@@ -171,7 +167,7 @@ test_db_default_vm_state_transitions() {
 
     # Check stopped state
     local stopped_state
-    stopped_state=$($SMOLVM machine ls --json 2>&1)
+    stopped_state=$($SMOLVM machine status --name default --json 2>&1)
     if [[ "$stopped_state" != *'"state": "stopped"'* ]]; then
         echo "State should be 'stopped' after stop"
         return 1
@@ -180,7 +176,7 @@ test_db_default_vm_state_transitions() {
     # Restart and check running again
     $SMOLVM machine start 2>&1 || return 1
     local restarted_state
-    restarted_state=$($SMOLVM machine ls --json 2>&1)
+    restarted_state=$($SMOLVM machine status --name default --json 2>&1)
 
     # Clean up
     $SMOLVM machine stop 2>/dev/null || true

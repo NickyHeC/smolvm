@@ -84,13 +84,13 @@ FIXTURE_SIDECAR="$TEST_DIR/fixture.smolmachine"
 
 log_info "Creating fixture .smolmachine (alpine:latest)..."
 if ! $SMOLVM pack create --image alpine:latest -o "$TEST_DIR/fixture" 2>/dev/null; then
-    log_skip "pack create failed — cannot run registry tests (is the VM running?)"
-    exit 0
+    log_fail "pack create failed, cannot run registry tests"
+    exit 1
 fi
 
 if [[ ! -f "$FIXTURE_SIDECAR" ]]; then
-    log_skip "No fixture sidecar produced — skipping"
-    exit 0
+    log_fail "pack create produced no sidecar"
+    exit 1
 fi
 
 log_info "Fixture ready: $FIXTURE_SIDECAR"
