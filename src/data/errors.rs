@@ -451,212 +451,91 @@ mod tests {
         assert_eq!(cut.code(), "INTERRUPTED");
     }
 
-    /// Error messages should include context that helps users fix the problem.
-    /// These tests verify that error messages contain actionable information.
-
-    // ========================================================================
-    // VM Error Tests
-    // ========================================================================
-
+    /// Each message says what was attempted and why it failed.
     #[test]
-    fn test_vm_not_found_includes_name() {
-        let err = Error::vm_not_found("my-test-vm");
-        let msg = err.to_string();
-        assert!(msg.contains("my-test-vm"), "Error should include VM name");
-        assert!(msg.contains("not found"), "Error should indicate not found");
+    fn test_messages_name_the_subject_and_the_reason() {
+        let path = || PathBuf::from("/my/path");
+        for (name, err, parts) in [
+            (
+                "vm_not_found",
+                Error::vm_not_found("my-test-vm"),
+                &["my-test-vm", "not found"][..],
+            ),
+            (
+                "vm_creation",
+                Error::vm_creation("insufficient memory"),
+                &["creation failed", "insufficient memory"],
+            ),
+            (
+                "InvalidState",
+                Error::InvalidState {
+                    expected: "running".to_string(),
+                    actual: "stopped".to_string(),
+                },
+                &["running", "stopped"],
+            ),
+            (
+                "storage",
+                Error::storage("create directory", "permission denied"),
+                &["create directory", "operation failed", "permission denied"],
+            ),
+            (
+                "MountSourceNotFound",
+                Error::MountSourceNotFound { path: path() },
+                &["/my/path", "not found"],
+            ),
+            (
+                "mount",
+                Error::mount("validate source", "path does not exist"),
+                &["validate source", "failed", "path does not exist"],
+            ),
+            (
+                "invalid_mount_path",
+                Error::invalid_mount_path("source must be absolute"),
+                &["invalid mount path", "absolute"],
+            ),
+            (
+                "RootfsNotFound",
+                Error::RootfsNotFound { path: path() },
+                &["/my/path", "not found"],
+            ),
+            (
+                "DiskNotFound",
+                Error::DiskNotFound { path: path() },
+                &["not found"],
+            ),
+            (
+                "database",
+                Error::database("open", "file locked by another process"),
+                &["open", "operation failed", "file locked"],
+            ),
+            (
+                "database_unavailable",
+                Error::database_unavailable("database is closed"),
+                &["not available", "closed"],
+            ),
+            (
+                "command_failed",
+                Error::command_failed("crane", "image not found"),
+                &["crane", "failed", "image not found"],
+            ),
+            (
+                "agent",
+                Error::agent("pull image", "registry unavailable"),
+                &["pull image", "operation failed", "registry unavailable"],
+            ),
+            (
+                "config",
+                Error::config("load", "file not found"),
+                &["load", "file not found"],
+            ),
+        ] {
+            let msg = err.to_string();
+            for part in parts {
+                assert!(msg.contains(part), "{name}: no {part:?} in {msg:?}");
+            }
+        }
     }
-
-    #[test]
-    fn test_vm_creation_includes_reason() {
-        let err = Error::vm_creation("insufficient memory");
-        let msg = err.to_string();
-        assert!(
-            msg.contains("creation failed"),
-            "Error should indicate creation failed"
-        );
-        assert!(
-            msg.contains("insufficient memory"),
-            "Error should include reason"
-        );
-    }
-
-    #[test]
-    fn test_invalid_state_includes_both_states() {
-        let err = Error::InvalidState {
-            expected: "running".to_string(),
-            actual: "stopped".to_string(),
-        };
-        let msg = err.to_string();
-        assert!(
-            msg.contains("running"),
-            "Error should include expected state"
-        );
-        assert!(msg.contains("stopped"), "Error should include actual state");
-    }
-
-    // ========================================================================
-    // Storage Error Tests
-    // ========================================================================
-
-    #[test]
-    fn test_storage_error_includes_operation_and_reason() {
-        let err = Error::storage("create directory", "permission denied");
-        let msg = err.to_string();
-        assert!(
-            msg.contains("create directory"),
-            "Error should include operation"
-        );
-        assert!(
-            msg.contains("permission denied"),
-            "Error should include reason"
-        );
-        assert!(
-            msg.contains("operation failed"),
-            "Error should indicate failure"
-        );
-    }
-
-    // ========================================================================
-    // Mount Error Tests
-    // ========================================================================
-
-    #[test]
-    fn test_mount_source_not_found_includes_path() {
-        let err = Error::MountSourceNotFound {
-            path: PathBuf::from("/nonexistent/path"),
-        };
-        let msg = err.to_string();
-        assert!(
-            msg.contains("/nonexistent/path"),
-            "Error should include the path"
-        );
-        assert!(msg.contains("not found"), "Error should indicate not found");
-    }
-
-    #[test]
-    fn test_mount_error_includes_operation_and_reason() {
-        let err = Error::mount("validate source", "path does not exist");
-        let msg = err.to_string();
-        assert!(
-            msg.contains("validate source"),
-            "Error should include operation"
-        );
-        assert!(
-            msg.contains("path does not exist"),
-            "Error should include reason"
-        );
-    }
-
-    #[test]
-    fn test_invalid_mount_path_includes_reason() {
-        let err = Error::invalid_mount_path("source must be absolute");
-        let msg = err.to_string();
-        assert!(
-            msg.contains("absolute"),
-            "Error should explain what's wrong"
-        );
-        assert!(
-            msg.contains("invalid mount path"),
-            "Error should indicate invalid path"
-        );
-    }
-
-    // ========================================================================
-    // Rootfs Error Tests
-    // ========================================================================
-
-    #[test]
-    fn test_rootfs_not_found_includes_path() {
-        let err = Error::RootfsNotFound {
-            path: PathBuf::from("/my/rootfs"),
-        };
-        let msg = err.to_string();
-        assert!(
-            msg.contains("/my/rootfs"),
-            "Error should include rootfs path"
-        );
-    }
-
-    // ========================================================================
-    // Database Error Tests
-    // ========================================================================
-
-    #[test]
-    fn test_database_error_includes_operation_and_reason() {
-        let err = Error::database("open", "file locked by another process");
-        let msg = err.to_string();
-        assert!(msg.contains("open"), "Error should include operation");
-        assert!(msg.contains("file locked"), "Error should include reason");
-        assert!(
-            msg.contains("operation failed"),
-            "Error should indicate failure"
-        );
-    }
-
-    #[test]
-    fn test_database_unavailable_includes_reason() {
-        let err = Error::database_unavailable("database is closed");
-        let msg = err.to_string();
-        assert!(msg.contains("closed"), "Error should include reason");
-        assert!(
-            msg.contains("not available"),
-            "Error should indicate unavailable"
-        );
-    }
-
-    // ========================================================================
-    // Command Error Tests
-    // ========================================================================
-
-    #[test]
-    fn test_command_failed_includes_command_and_reason() {
-        let err = Error::command_failed("crane", "image not found");
-        let msg = err.to_string();
-        assert!(msg.contains("crane"), "Error should include command name");
-        assert!(
-            msg.contains("image not found"),
-            "Error should include reason"
-        );
-        assert!(msg.contains("failed"), "Error should indicate failure");
-    }
-
-    // ========================================================================
-    // Agent Error Tests
-    // ========================================================================
-
-    #[test]
-    fn test_agent_error_includes_operation_and_reason() {
-        let err = Error::agent("pull image", "registry unavailable");
-        let msg = err.to_string();
-        assert!(msg.contains("pull image"), "Error should include operation");
-        assert!(
-            msg.contains("registry unavailable"),
-            "Error should include reason"
-        );
-        assert!(
-            msg.contains("operation failed"),
-            "Error should indicate failure"
-        );
-    }
-
-    // ========================================================================
-    // Config Error Tests
-    // ========================================================================
-
-    #[test]
-    fn test_config_error_includes_operation_and_reason() {
-        let err = Error::config("load", "file not found");
-        let msg = err.to_string();
-        assert!(msg.contains("load"), "Error should include operation");
-        assert!(
-            msg.contains("file not found"),
-            "Error should include reason"
-        );
-    }
-
-    // ========================================================================
-    // Error Message Format Consistency Tests
-    // ========================================================================
 
     #[test]
     fn test_all_errors_are_lowercase() {
@@ -683,50 +562,6 @@ mod tests {
             assert!(
                 first_char.is_lowercase(),
                 "Error message should start lowercase: {}",
-                msg
-            );
-        }
-    }
-
-    #[test]
-    fn test_error_messages_contain_failed_or_not_found() {
-        // Verify error messages follow our convention of "failed" or "not found"
-        let operation_errors: Vec<Error> = vec![
-            Error::vm_creation("test"),
-            Error::storage("op", "reason"),
-            Error::mount("op", "reason"),
-            Error::database("op", "reason"),
-            Error::command_failed("cmd", "reason"),
-            Error::agent("op", "reason"),
-        ];
-
-        for err in operation_errors {
-            let msg = err.to_string();
-            assert!(
-                msg.contains("failed"),
-                "Operation error should contain 'failed': {}",
-                msg
-            );
-        }
-
-        let not_found_errors: Vec<Error> = vec![
-            Error::vm_not_found("test"),
-            Error::MountSourceNotFound {
-                path: PathBuf::from("/test"),
-            },
-            Error::RootfsNotFound {
-                path: PathBuf::from("/test"),
-            },
-            Error::DiskNotFound {
-                path: PathBuf::from("/test"),
-            },
-        ];
-
-        for err in not_found_errors {
-            let msg = err.to_string();
-            assert!(
-                msg.contains("not found"),
-                "Not found error should contain 'not found': {}",
                 msg
             );
         }
