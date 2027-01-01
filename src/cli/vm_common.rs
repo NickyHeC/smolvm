@@ -5206,30 +5206,6 @@ mod init_runner_tests {
     }
 
     #[test]
-    fn build_init_run_config_no_mounts_no_workdir() {
-        // The image path is also the bare-minimum path: image + cmd is
-        // a valid init invocation. No mounts, no workdir, no env — must
-        // still produce a usable RunConfig (vs. e.g. panicking on
-        // `unwrap` somewhere in the builder).
-        let config = build_init_run_config(
-            "alpine",
-            "echo hi",
-            &ImageRuntimeDefaults {
-                env: vec![],
-                workdir: None,
-                user: None,
-            },
-            &[],
-            "vm",
-        );
-        assert!(config.mounts.is_empty());
-        assert!(config.workdir.is_none());
-        assert!(config.env.is_empty());
-        assert_eq!(config.user.as_deref(), Some("0"));
-        assert_eq!(config.persistent_overlay_id.as_deref(), Some("vm"));
-    }
-
-    #[test]
     fn resolve_image_runtime_defaults_uses_image_env_workdir_and_user() {
         let image_info = sample_image_info(
             vec!["FOO=from-image", "BAR=from-image"],

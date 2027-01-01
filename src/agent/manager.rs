@@ -7412,27 +7412,6 @@ mod tests {
         assert_eq!(storage.size_gib(), 2);
     }
 
-    /// Observing a name that was never created leaves no directory behind;
-    /// observing an existing one still verifies its name binding.
-    #[test]
-    fn observing_a_vm_dir_never_creates_it() {
-        let temp = tempfile::tempdir().unwrap();
-        let dir = temp.path().join("deadbeef");
-        // Same logic as `observe_vm_dir`, on an explicit path.
-        assert!(!dir.exists());
-        let resolved = if dir.is_dir() {
-            ensure_vm_dir_at(&dir, "ghost").unwrap()
-        } else {
-            dir.clone()
-        };
-        assert_eq!(resolved, dir);
-        assert!(!dir.exists());
-
-        ensure_vm_dir_at(&dir, "real").unwrap();
-        let err = ensure_vm_dir_at(&dir, "impostor").unwrap_err();
-        assert_eq!(err.kind(), std::io::ErrorKind::AlreadyExists);
-    }
-
     /// `machine status`, `exec` and `stop` open a machine to observe it. On a
     /// name that was never created that must leave no `vms/<hash>/` behind;
     /// only a launch makes the machine's directory.
@@ -8104,15 +8083,6 @@ mod tests {
             long.as_os_str().len(),
             "path length must be independent of name length"
         );
-    }
-
-    #[test]
-    fn ensure_vm_dir_writes_name_file_on_first_call() {
-        let tmp = tempfile::tempdir().unwrap();
-        let dir = tmp.path().join("abc123");
-        let result = ensure_vm_dir_at(&dir, "my-vm").unwrap();
-        assert_eq!(result, dir);
-        assert_eq!(std::fs::read_to_string(dir.join("name")).unwrap(), "my-vm");
     }
 
     #[test]

@@ -173,25 +173,11 @@ mod tests {
     }
 
     #[test]
-    fn test_linux_rosetta_unavailable() {
-        let rosetta = LinuxRosetta;
-        assert!(!rosetta.is_available());
-        assert!(rosetta.runtime_path().is_none());
-    }
-
-    #[test]
     fn test_rosetta_needs_rosetta() {
         let rosetta = LinuxRosetta;
         // The needs_rosetta logic is in the trait default impl
         assert!(rosetta.needs_rosetta("linux/amd64"));
         assert!(!rosetta.needs_rosetta("linux/arm64"));
-    }
-
-    #[test]
-    fn test_check_kvm_available_does_not_panic() {
-        // This test just ensures the function doesn't panic
-        // The actual result depends on the system configuration
-        let _ = super::check_kvm_available();
     }
 
     #[test]

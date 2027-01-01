@@ -325,15 +325,6 @@ mod tests {
     }
 
     #[test]
-    fn test_current_platform_is_valid() {
-        let platform = Platform::current();
-        // Should not panic and should have valid values
-        let _ = platform.oci_platform();
-        let _ = platform.os.to_string();
-        let _ = platform.arch.to_string();
-    }
-
-    #[test]
     fn test_oci_platform_format() {
         let platform_str = native_platform();
         assert!(platform_str.starts_with("linux/"));

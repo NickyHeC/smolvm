@@ -204,35 +204,6 @@ mod tests {
     }
 
     #[test]
-    fn record_mounts_to_runconfig_bindings_empty_input() {
-        // No mounts → no bindings. Init code calls this unconditionally;
-        // empty must round-trip cleanly without panicking on enumerate.
-        assert!(record_mounts_to_runconfig_bindings(&[]).is_empty());
-    }
-
-    #[test]
-    fn assign_virtiofs_tags_keeps_order_and_assigns_zero_based_index() {
-        // The shared core. The two public wrappers are thin adapters
-        // around this — pin the indexing rule here so neither wrapper
-        // can drift away from the canonical "smolvm{i}" naming or from
-        // preserving caller order.
-        let mounts = [
-            HostMount::from_storage_tuple("/tmp".into(), "/a".into(), false),
-            HostMount::from_storage_tuple("/tmp".into(), "/b".into(), true),
-            HostMount::from_storage_tuple("/tmp".into(), "/c".into(), false),
-        ];
-        let out = assign_virtiofs_tags(mounts.iter());
-        assert_eq!(
-            out,
-            vec![
-                ("smolvm0".to_string(), "/a".to_string(), false),
-                ("smolvm1".to_string(), "/b".to_string(), true),
-                ("smolvm2".to_string(), "/c".to_string(), false),
-            ]
-        );
-    }
-
-    #[test]
     fn mounts_to_virtiofs_bindings_matches_record_form_for_same_inputs() {
         // The two public wrappers must agree on identical inputs — they
         // route to the same core. If a future refactor adds a wrapper

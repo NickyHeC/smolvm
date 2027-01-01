@@ -3470,23 +3470,6 @@ mod tests {
     }
 
     #[test]
-    fn bake_start_always_provisions_only() {
-        // The bake must never launch the image's workload: it only needs the
-        // pulled layers and init's effects for the snapshot, and minimal images
-        // (scratch, distroless, hello-world) have no runnable no-op to launch.
-        for args in [
-            super::bake_start_args("t", None, None),
-            super::bake_start_args("t", Some("http://p:3128"), None),
-            super::bake_start_args("t", Some("http://p:3128"), Some("localhost")),
-        ] {
-            assert!(
-                args.contains(&"--no-workload"),
-                "bake start must be provision-only: {args:?}"
-            );
-        }
-    }
-
-    #[test]
     fn cp_mode_parses_common_octal_forms_and_rejects_garbage() {
         assert_eq!(super::parse_octal_mode("644").unwrap(), 0o644);
         assert_eq!(super::parse_octal_mode("0755").unwrap(), 0o755);

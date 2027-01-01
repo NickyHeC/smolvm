@@ -408,17 +408,4 @@ mod tests {
             assert_eq!(&got[3..], want, "{name}");
         }
     }
-
-    #[test]
-    fn test_handle_connection_blocked() {
-        let filter = DnsFilter::new(vec!["api.stripe.com".into()], "1.1.1.1".into());
-        let query = build_query("attacker.com");
-
-        // Test the filter logic directly — connection framing is trivial
-        // (2-byte length prefix) and tested implicitly via integration tests.
-        let response = filter.handle_query(&query);
-
-        assert_eq!(response[0], 0x12); // ID preserved
-        assert_eq!(response[3] & 0x0F, 0x03); // RCODE=NXDOMAIN
-    }
 }

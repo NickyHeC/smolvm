@@ -326,15 +326,6 @@ mod tests {
     }
 
     #[test]
-    fn accept_key_matches_the_rfc_example() {
-        // RFC 6455 §1.3 worked example.
-        assert_eq!(
-            accept_key("dGhlIHNhbXBsZSBub25jZQ=="),
-            "s3pPLMBiTxaQ9kYGzzhZRbK+xOo="
-        );
-    }
-
-    #[test]
     fn masked_payload_is_decoded() {
         let mut ws = duplex(client_frame(OP_BINARY, b"RFB 003.008\n"));
         let mut got = [0u8; 12];

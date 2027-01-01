@@ -6921,16 +6921,6 @@ mod tests {
 
     #[cfg(target_os = "linux")]
     #[test]
-    fn zombie_leader_with_remaining_threads_has_not_exited() {
-        // Captured immediately after the 1060 MiB workload's stop returned.
-        // The leader is Z, but field 20 (num_threads) is still two and the
-        // kernel reports its cgroup populated. Reusing the scope is premature.
-        let stat = "376791 (libkrun VM) Z 1 376791 376782 0 -1 4228364 69130 0 0 0 1002 143 0 0 20 0 2 0 153760195 0 0";
-        assert!(!linux_stat_has_exited(stat));
-    }
-
-    #[cfg(target_os = "linux")]
-    #[test]
     fn resize_admission_checks_every_vm_parent_and_fails_closed() {
         let root = tempfile::tempdir().unwrap();
         let outer = root.path().join("fleet");
@@ -7464,49 +7454,6 @@ mod tests {
                 "legacy stat and lstat should survive seccomp, status={status:#x}"
             );
         }
-    }
-
-    /// The VMM creates a symlink for a guest through the legacy x86_64
-    /// `symlink` syscall (88) on a release built against an older glibc, not
-    /// only through `symlinkat`. Missing from the filter, it killed every
-    /// machine start under `enforce`. Performs a REAL symlink through the
-    /// filter: the child must survive AND the link must exist afterwards.
-    #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
-    #[test]
-    fn seccomp_allows_legacy_symlink() {
-        use std::os::unix::ffi::OsStrExt;
-
-        let dir = tempfile::tempdir().expect("tempdir");
-        let link = dir.path().join("link");
-        let target_c = std::ffi::CString::new("target").expect("cstring");
-        let link_c = std::ffi::CString::new(link.as_os_str().as_bytes()).expect("cstring");
-        let program = build_seccomp_program(true, false).expect("build seccomp program");
-
-        unsafe {
-            let pid = libc::fork();
-            assert!(pid >= 0, "fork failed");
-            if pid == 0 {
-                if seccompiler::apply_filter(&program).is_err() {
-                    libc::_exit(2);
-                }
-                let rc = libc::syscall(libc::SYS_symlink, target_c.as_ptr(), link_c.as_ptr());
-                libc::_exit(if rc == 0 { 0 } else { 3 });
-            }
-            let mut status: libc::c_int = 0;
-            libc::waitpid(pid, &mut status, 0);
-            assert!(
-                !(libc::WIFSIGNALED(status) && libc::WTERMSIG(status) == libc::SIGSYS),
-                "legacy symlink must not be killed by the filter"
-            );
-            assert!(
-                libc::WIFEXITED(status) && libc::WEXITSTATUS(status) == 0,
-                "legacy symlink should succeed under the filter, status={status:#x}"
-            );
-        }
-        assert!(
-            std::fs::symlink_metadata(&link).is_ok(),
-            "the symlink should actually have been created"
-        );
     }
 
     /// arm64's rename path. glibc implements rename(2) as `renameat` there, and

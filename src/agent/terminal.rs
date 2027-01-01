@@ -666,18 +666,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_stdin_is_tty_returns_bool() {
-        // Just verify it doesn't panic - actual value depends on test environment
-        let _ = stdin_is_tty();
-    }
-
-    #[test]
-    fn test_get_terminal_size_returns_option() {
-        // Just verify it doesn't panic
-        let _ = get_terminal_size();
-    }
-
-    #[test]
     fn test_poll_io_reports_dev_null_stdin_ready() {
         // macOS poll() reports /dev/null as POLLNVAL only. Stdin must still be
         // ready so the next read returns EOF instead of the loop spinning (#1803).

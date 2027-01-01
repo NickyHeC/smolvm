@@ -121,15 +121,4 @@ mod tests {
             Some("linux/amd64")
         );
     }
-
-    #[test]
-    fn test_native_platform_format() {
-        let platform = native_platform();
-        assert!(platform.starts_with("linux/"));
-        assert!(
-            platform == "linux/arm64" || platform == "linux/amd64",
-            "unexpected platform: {}",
-            platform
-        );
-    }
 }

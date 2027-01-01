@@ -1220,22 +1220,6 @@ mod tests {
     }
 
     #[test]
-    fn dedup_collapses_duplicate_events() {
-        let mut batch = vec![
-            FsNotifyEvent {
-                path: "/a".into(),
-                mask: fsnotify_mask::FS_MODIFY,
-            },
-            FsNotifyEvent {
-                path: "/a".into(),
-                mask: fsnotify_mask::FS_MODIFY,
-            },
-        ];
-        dedup(&mut batch);
-        assert_eq!(batch.len(), 1);
-    }
-
-    #[test]
     fn dedup_merges_the_masks_of_one_path() {
         let mut batch = vec![
             FsNotifyEvent {

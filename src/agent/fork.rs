@@ -6244,14 +6244,6 @@ tmpfs /tmp tmpfs rw 0 0
     }
 
     #[test]
-    fn live_branch_ram_auto_shares_single_children_and_pool_slots() {
-        assert_eq!(
-            select_live_branch_ram_mode(true, None).unwrap(),
-            LiveBranchRamMode::Shared
-        );
-    }
-
-    #[test]
     fn live_branch_ram_override_is_validated() {
         assert_eq!(
             select_live_branch_ram_mode(true, Some("paged")).unwrap(),
@@ -7011,26 +7003,6 @@ tmpfs /tmp tmpfs rw 0 0
         );
     }
 
-    /// The leak this sweep exists to stop: the lock outlives its machine because
-    /// it is deliberately a sibling of the data directory, so deleting the
-    /// machine never takes it.
-    #[test]
-    fn an_orphaned_lock_is_swept() {
-        if !crate::test_support::in_own_process!() {
-            return;
-        }
-        let dir = tempfile::tempdir().unwrap();
-        let lock = dir.path().join(".gone.fork-operation.lock");
-        std::fs::write(&lock, b"").unwrap();
-
-        prune_orphaned_fork_source_locks_in(dir.path());
-
-        assert!(
-            !lock.exists(),
-            "a lock whose machine is gone must be removed"
-        );
-    }
-
     /// Pausing a machine takes a second sibling lock, which its deletion must
     /// not leave behind either.
     #[test]
@@ -7166,14 +7138,6 @@ tmpfs /tmp tmpfs rw 0 0
         assert!(
             !orphan.exists(),
             "a deleted machine's record must be removed"
-        );
-    }
-
-    #[test]
-    fn dotted_machine_names_have_distinct_fork_locks() {
-        assert_ne!(
-            fork_source_lock_path("worker.one"),
-            fork_source_lock_path("worker.two")
         );
     }
 

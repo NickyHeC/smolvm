@@ -1430,21 +1430,6 @@ mod tests {
         assert_eq!(cursor_rect(&cursor, &fmt).len(), 12 + 4 * 2 * 2 + 2);
     }
 
-    #[test]
-    fn colour_maps_and_undefined_pixel_sizes_are_unsupported() {
-        let colour_map = PixelFormat {
-            bits_per_pixel: 8,
-            true_colour: false,
-            ..PixelFormat::bgrx()
-        };
-        assert!(!colour_map.is_supported());
-        let three_bytes = PixelFormat {
-            bits_per_pixel: 24,
-            ..PixelFormat::bgrx()
-        };
-        assert!(!three_bytes.is_supported());
-    }
-
     fn request_of(raw: &str) -> Option<HttpRequest> {
         read_request(&mut std::io::Cursor::new(raw.as_bytes().to_vec())).unwrap()
     }

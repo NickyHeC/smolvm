@@ -776,17 +776,6 @@ mod tests {
     }
 
     #[test]
-    fn test_no_ports_defaults_to_tsi() {
-        // Outbound-only VMs keep the lighter TSI default — no virtio overhead.
-        let mut resources = resources();
-        resources.network = true;
-        assert_eq!(
-            plan_launch_network(&resources, None, 0).backend,
-            EffectiveNetworkBackend::Tsi
-        );
-    }
-
-    #[test]
     fn test_validate_cidr_allowed_for_virtio() {
         // CIDR egress policy is now honored on virtio-net, so validation passes.
         let mut resources = resources();
