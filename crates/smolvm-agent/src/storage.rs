@@ -8766,8 +8766,18 @@ mod tests {
     }
 
     #[test]
-    fn test_oci_platform_to_arch_linux_arm64() {
-        assert_eq!(oci_platform_to_arch("linux/arm64"), "arm64");
+    fn test_oci_platform_to_arch() {
+        for (platform, arch) in [
+            ("linux/arm64", "arm64"),
+            ("linux/amd64", "amd64"),
+            ("linux/arm64/v8", "arm64"),
+            ("linux/arm/v7", "arm"),
+            // Not in the expected format: returned as it is.
+            ("arm64", "arm64"),
+            ("unknown", "unknown"),
+        ] {
+            assert_eq!(oci_platform_to_arch(platform), arch, "{platform}");
+        }
     }
 
     #[test]
@@ -9007,24 +9017,6 @@ mod tests {
         Some(buf[..len as usize].to_vec())
     }
 
-    #[test]
-    fn test_oci_platform_to_arch_linux_amd64() {
-        assert_eq!(oci_platform_to_arch("linux/amd64"), "amd64");
-    }
-
-    #[test]
-    fn test_oci_platform_to_arch_with_variant() {
-        assert_eq!(oci_platform_to_arch("linux/arm64/v8"), "arm64");
-        assert_eq!(oci_platform_to_arch("linux/arm/v7"), "arm");
-    }
-
-    #[test]
-    fn test_oci_platform_to_arch_fallback() {
-        // If not in expected format, return as-is
-        assert_eq!(oci_platform_to_arch("arm64"), "arm64");
-        assert_eq!(oci_platform_to_arch("unknown"), "unknown");
-    }
-
     /// Collect (name, value) for env vars explicitly set on a Command, with
     /// inherited vars filtered out. `Command::get_envs()` yields a tuple per
     /// explicit `.env()` / `.env_remove()` call: the value is `None` for
@@ -9142,73 +9134,39 @@ mod tests {
         );
     }
 
+    /// Exactly the variables asked for are set, and no others.
     #[test]
-    fn apply_proxy_env_sets_http_and_https_when_proxy_present() {
-        let mut cmd = Command::new("crane");
-        apply_proxy_env(&mut cmd, Some("http://proxy.example.com:3128"), None);
+    fn apply_proxy_env_sets_only_what_was_asked_for() {
+        let url = "http://proxy.example.com:3128";
+        let hosts = "127.0.0.1,.internal";
+        for (name, proxy, no_proxy, want) in [
+            (
+                "proxy",
+                Some(url),
+                None,
+                &[("HTTPS_PROXY", url), ("HTTP_PROXY", url)][..],
+            ),
+            ("no_proxy", None, Some(hosts), &[("NO_PROXY", hosts)]),
+            (
+                "both",
+                Some(url),
+                Some(hosts),
+                &[
+                    ("HTTPS_PROXY", url),
+                    ("HTTP_PROXY", url),
+                    ("NO_PROXY", hosts),
+                ],
+            ),
+            ("neither", None, None, &[]),
+        ] {
+            let mut cmd = Command::new("crane");
+            apply_proxy_env(&mut cmd, proxy, no_proxy);
 
-        let envs = explicit_envs(&cmd);
-        assert!(envs.contains(&(
-            "HTTP_PROXY".to_string(),
-            "http://proxy.example.com:3128".to_string()
-        )));
-        assert!(envs.contains(&(
-            "HTTPS_PROXY".to_string(),
-            "http://proxy.example.com:3128".to_string()
-        )));
-        // No NO_PROXY when not asked for — silent overreach would be a bug.
-        assert!(!envs.iter().any(|(k, _)| k == "NO_PROXY"));
-    }
-
-    #[test]
-    fn apply_proxy_env_sets_no_proxy_when_present() {
-        let mut cmd = Command::new("crane");
-        apply_proxy_env(&mut cmd, None, Some("127.0.0.1,.internal"));
-
-        let envs = explicit_envs(&cmd);
-        assert!(envs.contains(&("NO_PROXY".to_string(), "127.0.0.1,.internal".to_string())));
-        // proxy=None must not set HTTP_PROXY / HTTPS_PROXY.
-        assert!(!envs.iter().any(|(k, _)| k == "HTTP_PROXY"));
-        assert!(!envs.iter().any(|(k, _)| k == "HTTPS_PROXY"));
-    }
-
-    #[test]
-    fn apply_proxy_env_with_both_sets_all_three() {
-        let mut cmd = Command::new("crane");
-        apply_proxy_env(
-            &mut cmd,
-            Some("http://192.168.127.254:3128"),
-            Some("127.0.0.1,localhost"),
-        );
-
-        let envs = explicit_envs(&cmd);
-        assert_eq!(
-            envs.len(),
-            3,
-            "expected exactly HTTP_PROXY, HTTPS_PROXY, NO_PROXY"
-        );
-        let map: std::collections::HashMap<_, _> = envs.into_iter().collect();
-        assert_eq!(
-            map.get("HTTP_PROXY").map(String::as_str),
-            Some("http://192.168.127.254:3128")
-        );
-        assert_eq!(
-            map.get("HTTPS_PROXY").map(String::as_str),
-            Some("http://192.168.127.254:3128")
-        );
-        assert_eq!(
-            map.get("NO_PROXY").map(String::as_str),
-            Some("127.0.0.1,localhost")
-        );
-    }
-
-    #[test]
-    fn apply_proxy_env_with_none_is_noop() {
-        let mut cmd = Command::new("crane");
-        apply_proxy_env(&mut cmd, None, None);
-
-        // Without explicit envs the iterator is empty — no accidental fallbacks.
-        assert_eq!(explicit_envs(&cmd).len(), 0);
+            let mut envs = explicit_envs(&cmd);
+            envs.sort();
+            let envs: Vec<_> = envs.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+            assert_eq!(envs, want, "{name}");
+        }
     }
 
     #[test]

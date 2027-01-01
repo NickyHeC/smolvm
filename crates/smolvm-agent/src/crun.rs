@@ -851,31 +851,23 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_ensure_path_in_env_adds_path_when_missing() {
-        let env = vec![("HOME".to_string(), "/root".to_string())];
-        let result = ensure_path_in_env(&env);
-        assert_eq!(result.len(), 2);
-        assert!(result
-            .iter()
-            .any(|(k, v)| k == "PATH" && v == DEFAULT_CONTAINER_PATH));
-    }
-
-    #[test]
-    fn test_ensure_path_in_env_preserves_existing_path() {
-        let custom_path = "/custom/bin:/other/bin";
-        let env = vec![("PATH".to_string(), custom_path.to_string())];
-        let result = ensure_path_in_env(&env);
-        assert_eq!(result.len(), 1);
-        assert_eq!(result[0], ("PATH".to_string(), custom_path.to_string()));
-    }
-
-    #[test]
-    fn test_ensure_path_in_env_case_sensitive() {
-        // "path" (lowercase) should not be treated as PATH
-        let env = vec![("path".to_string(), "/lowercase".to_string())];
-        let result = ensure_path_in_env(&env);
-        assert_eq!(result.len(), 2);
-        assert!(result.iter().any(|(k, _)| k == "PATH"));
+    fn test_ensure_path_in_env() {
+        for (name, given, path, len) in [
+            ("missing", ("HOME", "/root"), DEFAULT_CONTAINER_PATH, 2),
+            ("present", ("PATH", "/custom/bin"), "/custom/bin", 1),
+            // "path" in lower case is another variable.
+            (
+                "lower case",
+                ("path", "/lowercase"),
+                DEFAULT_CONTAINER_PATH,
+                2,
+            ),
+        ] {
+            let result = ensure_path_in_env(&[(given.0.to_string(), given.1.to_string())]);
+            assert_eq!(result.len(), len, "{name}: {result:?}");
+            let got = result.iter().find(|(k, _)| k == "PATH");
+            assert_eq!(got.map(|(_, v)| v.as_str()), Some(path), "{name}");
+        }
     }
 
     #[test]

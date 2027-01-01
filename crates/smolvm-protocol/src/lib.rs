@@ -2597,99 +2597,68 @@ mod tests {
     }
 
     #[test]
-    fn test_encode_decode_roundtrip() {
-        let req = AgentRequest::Pull {
-            image: "alpine:latest".to_string(),
-            cache_as: Some("docker.io/library/alpine:latest".to_string()),
-            oci_platform: Some("linux/arm64".to_string()),
-            auth: None,
-            proxy: None,
-            no_proxy: None,
-        };
-
-        let encoded = encode_message(&req).unwrap();
-        let decoded: AgentRequest = decode_message(&encoded).unwrap();
-
-        let AgentRequest::Pull {
-            image,
-            cache_as,
-            oci_platform,
-            auth,
-            proxy,
-            no_proxy,
-        } = decoded
-        else {
-            panic!("expected Pull variant, got {:?}", decoded);
-        };
-        assert_eq!(image, "alpine:latest");
-        assert_eq!(
-            cache_as,
-            Some("docker.io/library/alpine:latest".to_string())
-        );
-        assert_eq!(oci_platform, Some("linux/arm64".to_string()));
-        assert!(auth.is_none());
-        assert!(proxy.is_none());
-        assert!(no_proxy.is_none());
-    }
-
-    #[test]
-    fn test_encode_decode_with_auth() {
-        let req = AgentRequest::Pull {
-            image: "ghcr.io/owner/repo:latest".to_string(),
-            cache_as: None,
-            oci_platform: None,
-            auth: Some(RegistryAuth {
-                username: "testuser".to_string(),
-                password: "testpass".to_string(),
-            }),
-            proxy: None,
-            no_proxy: None,
-        };
-
-        let encoded = encode_message(&req).unwrap();
-        let decoded: AgentRequest = decode_message(&encoded).unwrap();
-
-        let AgentRequest::Pull {
-            image,
-            cache_as,
-            oci_platform,
-            auth,
-            proxy: _,
-            no_proxy: _,
-        } = decoded
-        else {
-            panic!("expected Pull variant, got {:?}", decoded);
-        };
-        assert_eq!(image, "ghcr.io/owner/repo:latest");
-        assert!(cache_as.is_none());
-        assert!(oci_platform.is_none());
-        let auth = auth.expect("auth should be Some");
-        assert_eq!(auth.username, "testuser");
-        assert_eq!(auth.password, "testpass");
-    }
-
-    #[test]
-    fn test_encode_decode_with_proxy() {
-        let req = AgentRequest::Pull {
-            image: "alpine:latest".to_string(),
-            cache_as: None,
-            oci_platform: None,
-            auth: None,
-            proxy: Some("http://192.168.127.254:3128".to_string()),
-            no_proxy: Some("127.0.0.1,localhost,.internal".to_string()),
-        };
-
-        let encoded = encode_message(&req).unwrap();
-        let decoded: AgentRequest = decode_message(&encoded).unwrap();
-
-        let AgentRequest::Pull {
-            proxy, no_proxy, ..
-        } = decoded
-        else {
-            panic!("expected Pull variant, got {:?}", decoded);
-        };
-        assert_eq!(proxy.as_deref(), Some("http://192.168.127.254:3128"));
-        assert_eq!(no_proxy.as_deref(), Some("127.0.0.1,localhost,.internal"));
+    fn test_pull_survives_encode_and_decode() {
+        for (name, image, cache_as, platform, login, proxies) in [
+            (
+                "cache name and platform",
+                "alpine:latest",
+                Some("docker.io/library/alpine:latest"),
+                Some("linux/arm64"),
+                None,
+                None,
+            ),
+            (
+                "auth",
+                "ghcr.io/owner/repo:latest",
+                None,
+                None,
+                Some(("testuser", "testpass")),
+                None,
+            ),
+            (
+                "proxy",
+                "alpine:latest",
+                None,
+                None,
+                None,
+                Some((
+                    "http://192.168.127.254:3128",
+                    "127.0.0.1,localhost,.internal",
+                )),
+            ),
+        ] {
+            let request = AgentRequest::Pull {
+                image: image.to_string(),
+                cache_as: cache_as.map(str::to_string),
+                oci_platform: platform.map(str::to_string),
+                auth: login.map(|(username, password)| RegistryAuth {
+                    username: username.to_string(),
+                    password: password.to_string(),
+                }),
+                proxy: proxies.map(|(proxy, _)| proxy.to_string()),
+                no_proxy: proxies.map(|(_, no_proxy)| no_proxy.to_string()),
+            };
+            let decoded = decode_message(&encode_message(&request).unwrap()).unwrap();
+            let AgentRequest::Pull {
+                image: got_image,
+                cache_as: got_cache_as,
+                oci_platform,
+                auth,
+                proxy,
+                no_proxy,
+            } = decoded
+            else {
+                panic!("{name}: expected Pull, got {decoded:?}");
+            };
+            assert_eq!(got_image, image, "{name}");
+            assert_eq!(got_cache_as.as_deref(), cache_as, "{name}");
+            assert_eq!(oci_platform.as_deref(), platform, "{name}");
+            let auth = auth.as_ref().map(|a| (&*a.username, &*a.password));
+            assert_eq!(auth, login, "{name}");
+            let got = proxy.as_deref().zip(no_proxy.as_deref());
+            assert_eq!(got, proxies, "{name}");
+            assert_eq!(proxy.is_some(), no_proxy.is_some(), "{name}");
+        }
     }
 
     #[test]
