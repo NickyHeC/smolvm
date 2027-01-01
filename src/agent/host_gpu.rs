@@ -681,51 +681,46 @@ mod tests {
         })
     }
 
+    /// An unusable GPU is dropped only when a display can stand in for it and no
+    /// snapshot needs it; otherwise the start is refused and says why.
     #[test]
-    fn usable_host_gpu_leaves_the_request_unchanged() {
-        let mut resources = gpu_resources();
-        apply_probe_outcome("m", &mut resources, false, false, ProbeOutcome::Usable).unwrap();
-        assert!(resources.gpu);
-    }
-
-    #[test]
-    fn inconclusive_probe_leaves_the_request_unchanged() {
-        let mut resources = gpu_resources();
-        let outcome = ProbeOutcome::Inconclusive("fork: out of processes".into());
-        apply_probe_outcome("m", &mut resources, true, false, outcome).unwrap();
-        assert!(resources.gpu);
-    }
-
-    #[test]
-    fn unusable_host_gpu_with_a_display_starts_without_acceleration() {
-        let mut resources = gpu_resources();
-        apply_probe_outcome("m", &mut resources, true, false, not_responding()).unwrap();
-        assert!(!resources.gpu);
-    }
-
-    #[test]
-    fn unusable_host_gpu_without_a_display_is_refused_and_names_the_node() {
-        let mut resources = gpu_resources();
-        let error = apply_probe_outcome("m", &mut resources, false, false, not_responding())
-            .unwrap_err()
-            .to_string();
-        assert!(resources.gpu);
-        assert!(error.contains("/dev/dri/renderD128"), "{error}");
-        assert!(
-            error.contains("the host graphics driver is not responding"),
-            "{error}"
-        );
-        assert!(error.contains("no display to fall back to"), "{error}");
-    }
-
-    #[test]
-    fn unusable_host_gpu_refuses_a_snapshot_restore_even_with_a_display() {
-        let mut resources = gpu_resources();
-        let error = apply_probe_outcome("m", &mut resources, true, true, not_responding())
-            .unwrap_err()
-            .to_string();
-        assert!(resources.gpu);
-        assert!(error.contains("resumes a snapshot"), "{error}");
+    fn probe_outcome_decides_the_gpu_request() {
+        let inconclusive = ProbeOutcome::Inconclusive("fork: out of processes".into());
+        // Each row: a display is there, a snapshot is being restored.
+        for (name, display, restore, outcome, gpu, refusal) in [
+            ("usable", false, false, ProbeOutcome::Usable, true, &[][..]),
+            ("inconclusive", true, false, inconclusive, true, &[]),
+            ("display", true, false, not_responding(), false, &[]),
+            (
+                "no display",
+                false,
+                false,
+                not_responding(),
+                true,
+                &[
+                    "/dev/dri/renderD128",
+                    "the host graphics driver is not responding",
+                    "no display to fall back to",
+                ],
+            ),
+            (
+                "snapshot restore",
+                true,
+                true,
+                not_responding(),
+                true,
+                &["resumes a snapshot"],
+            ),
+        ] {
+            let mut resources = gpu_resources();
+            let result = apply_probe_outcome("m", &mut resources, display, restore, outcome);
+            assert_eq!(resources.gpu, gpu, "{name}");
+            assert_eq!(result.is_err(), !refusal.is_empty(), "{name}: {result:?}");
+            let error = result.err().map(|e| e.to_string()).unwrap_or_default();
+            for part in refusal {
+                assert!(error.contains(part), "{name}: no {part:?} in {error}");
+            }
+        }
     }
 
     #[test]

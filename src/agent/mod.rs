@@ -442,36 +442,31 @@ mod display_size_tests {
     use super::parse_display_size;
 
     #[test]
-    fn parses_wxh() {
-        assert_eq!(parse_display_size(Some("1920x1080")), Some((1920, 1080)));
-        assert_eq!(parse_display_size(Some("1280X800")), Some((1280, 800)));
-        assert_eq!(parse_display_size(Some("  1024x768 ")), Some((1024, 768)));
-    }
-
-    // Absent/blank must mean "no display", not a default one: adding a scanout
-    // changes guest topology for every existing --gpu workload.
-    #[test]
-    fn absent_or_blank_means_no_display() {
-        assert_eq!(parse_display_size(None), None);
-        assert_eq!(parse_display_size(Some("")), None);
-        assert_eq!(parse_display_size(Some("   ")), None);
-    }
-
-    #[test]
-    fn rejects_malformed() {
-        for bad in ["1920", "1920x", "x1080", "axb", "1920*1080", "1920x1080x60"] {
-            assert_eq!(parse_display_size(Some(bad)), None, "should reject {bad}");
+    fn display_size_is_parsed_or_refused() {
+        for (name, value, want) in [
+            ("lower case x", Some("1920x1080"), Some((1920, 1080))),
+            ("upper case X", Some("1280X800"), Some((1280, 800))),
+            ("spaces around", Some("  1024x768 "), Some((1024, 768))),
+            // Absent or blank must mean "no display", not a default one: adding
+            // a scanout changes guest topology for every --gpu workload.
+            ("absent", None, None),
+            ("empty", Some(""), None),
+            ("blank", Some("   "), None),
+            ("one number", Some("1920"), None),
+            ("no height", Some("1920x"), None),
+            ("no width", Some("x1080"), None),
+            ("letters", Some("axb"), None),
+            ("wrong separator", Some("1920*1080"), None),
+            ("three numbers", Some("1920x1080x60"), None),
+            // Zero would produce a degenerate EDID mode; huge values blow up
+            // the framebuffer allocation.
+            ("zero width", Some("0x1080"), None),
+            ("zero height", Some("1920x0"), None),
+            ("huge width", Some("99999x1080"), None),
+            ("huge height", Some("1920x99999"), None),
+        ] {
+            assert_eq!(parse_display_size(value), want, "{name}");
         }
-    }
-
-    // Zero would produce a degenerate EDID mode; huge values blow up the
-    // framebuffer allocation. Fail here, where the error names the cause.
-    #[test]
-    fn rejects_zero_and_absurd() {
-        assert_eq!(parse_display_size(Some("0x1080")), None);
-        assert_eq!(parse_display_size(Some("1920x0")), None);
-        assert_eq!(parse_display_size(Some("99999x1080")), None);
-        assert_eq!(parse_display_size(Some("1920x99999")), None);
     }
 }
 
@@ -557,22 +552,20 @@ mod gpu_device_tests {
     use super::{gpu_device, GpuDevice};
 
     #[test]
-    fn display_without_gpu_gets_the_software_display() {
-        assert_eq!(
-            gpu_device(false, Some((1024, 768))),
-            GpuDevice::SoftwareDisplay
-        );
-    }
-
-    #[test]
-    fn gpu_is_accelerated_with_or_without_a_display() {
-        assert_eq!(gpu_device(true, None), GpuDevice::Accelerated);
-        assert_eq!(gpu_device(true, Some((1024, 768))), GpuDevice::Accelerated);
-    }
-
-    #[test]
-    fn neither_gpu_nor_display_gets_no_device() {
-        assert_eq!(gpu_device(false, None), GpuDevice::None);
+    fn gpu_and_display_choose_the_device() {
+        for (name, gpu, display, want) in [
+            ("neither", false, None, GpuDevice::None),
+            (
+                "display only",
+                false,
+                Some((1024, 768)),
+                GpuDevice::SoftwareDisplay,
+            ),
+            ("gpu only", true, None, GpuDevice::Accelerated),
+            ("both", true, Some((1024, 768)), GpuDevice::Accelerated),
+        ] {
+            assert_eq!(gpu_device(gpu, display), want, "{name}");
+        }
     }
 
     /// With no flags libkrun starts no render server and does not initialise

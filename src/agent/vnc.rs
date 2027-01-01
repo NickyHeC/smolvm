@@ -1300,27 +1300,16 @@ mod tests {
     }
 
     #[test]
-    fn bare_port_binds_loopback_only() {
-        assert_eq!(parse_bind_addr("5900").as_deref(), Some("127.0.0.1:5900"));
-    }
-
-    #[test]
-    fn host_port_is_passed_through() {
-        assert_eq!(
-            parse_bind_addr("0.0.0.0:5901").as_deref(),
-            Some("0.0.0.0:5901")
-        );
-    }
-
-    #[test]
-    fn bare_host_gets_the_default_port() {
-        assert_eq!(parse_bind_addr("0.0.0.0").as_deref(), Some("0.0.0.0:5900"));
-    }
-
-    #[test]
-    fn blank_means_disabled() {
-        assert_eq!(parse_bind_addr(""), None);
-        assert_eq!(parse_bind_addr("   "), None);
+    fn bind_address_is_parsed() {
+        for (name, spec, want) in [
+            ("bare port is loopback only", "5900", Some("127.0.0.1:5900")),
+            ("host and port", "0.0.0.0:5901", Some("0.0.0.0:5901")),
+            ("bare host, default port", "0.0.0.0", Some("0.0.0.0:5900")),
+            ("empty disables", "", None),
+            ("blank disables", "   ", None),
+        ] {
+            assert_eq!(parse_bind_addr(spec).as_deref(), want, "{name}");
+        }
     }
 
     #[test]
@@ -1447,47 +1436,45 @@ mod tests {
     }
 
     #[test]
-    fn a_key_without_an_upgrade_is_not_a_websocket() {
-        // Otherwise a plain GET carrying a stray header would be handed to
-        // the frame decoder, which would then read HTML as frame bytes.
-        let r = request_of("GET / HTTP/1.1\r\nSec-WebSocket-Key: abc\r\n\r\n").unwrap();
-        assert!(r.websocket_key.is_none());
+    fn request_heads_are_parsed() {
+        for (name, raw, path, key) in [
+            (
+                // Otherwise a plain GET carrying a stray header would be handed
+                // to the frame decoder, which would read HTML as frame bytes.
+                "key without an upgrade",
+                "GET / HTTP/1.1\r\nSec-WebSocket-Key: abc\r\n\r\n",
+                "/",
+                None,
+            ),
+            (
+                "header names in capitals",
+                "GET / HTTP/1.1\r\nUPGRADE: WebSocket\r\nSEC-WEBSOCKET-KEY: k\r\n\r\n",
+                "/",
+                Some("k"),
+            ),
+            ("query string", "GET /?scale=1 HTTP/1.1\r\n\r\n", "/", None),
+        ] {
+            let r = request_of(raw).unwrap_or_else(|| panic!("{name}: refused"));
+            assert_eq!(r.path, path, "{name}");
+            assert_eq!(r.websocket_key.as_deref(), key, "{name}");
+        }
     }
 
     #[test]
-    fn header_names_are_case_insensitive() {
-        let r = request_of("GET / HTTP/1.1\r\nUPGRADE: WebSocket\r\nSEC-WEBSOCKET-KEY: k\r\n\r\n")
-            .unwrap();
-        assert_eq!(r.websocket_key.as_deref(), Some("k"));
-    }
-
-    #[test]
-    fn query_strings_do_not_change_the_route() {
-        assert_eq!(
-            request_of("GET /?scale=1 HTTP/1.1\r\n\r\n").unwrap().path,
-            "/"
-        );
-    }
-
-    #[test]
-    fn non_get_methods_are_refused() {
-        assert!(request_of("POST / HTTP/1.1\r\n\r\n").is_none());
-    }
-
-    #[test]
-    fn a_truncated_head_is_not_a_request() {
-        assert!(request_of("GET / HTTP/1.1\r\nHost: x\r\n").is_none());
-    }
-
-    #[test]
-    fn an_endless_head_is_bounded() {
+    fn bad_request_heads_are_refused() {
         // A client that never sends the blank line must not grow the buffer
         // without limit.
-        let mut raw = String::from("GET / HTTP/1.1\r\n");
-        while raw.len() < 16 << 10 {
-            raw.push_str("X-Pad: filler\r\n");
+        let mut endless = String::from("GET / HTTP/1.1\r\n");
+        while endless.len() < 16 << 10 {
+            endless.push_str("X-Pad: filler\r\n");
         }
-        assert!(request_of(&raw).is_none());
+        for (name, raw) in [
+            ("not a GET", "POST / HTTP/1.1\r\n\r\n"),
+            ("truncated", "GET / HTTP/1.1\r\nHost: x\r\n"),
+            ("endless", endless.as_str()),
+        ] {
+            assert!(request_of(raw).is_none(), "{name}");
+        }
     }
 
     #[test]
@@ -1501,27 +1488,22 @@ mod tests {
     }
 
     #[test]
-    fn wildcard_bind_is_advertised_as_loopback() {
-        assert_eq!(
-            browser_url("0.0.0.0:5900".parse().unwrap()),
-            "http://127.0.0.1:5900/"
-        );
-    }
-
-    #[test]
-    fn a_concrete_address_is_kept() {
-        assert_eq!(
-            browser_url("192.168.1.5:5901".parse().unwrap()),
-            "http://192.168.1.5:5901/"
-        );
-    }
-
-    #[test]
-    fn ipv6_hosts_are_bracketed() {
-        assert_eq!(
-            browser_url("[::]:5900".parse().unwrap()),
-            "http://[::1]:5900/"
-        );
+    fn browser_url_is_reachable_from_the_host() {
+        for (name, bound, want) in [
+            (
+                "wildcard is loopback",
+                "0.0.0.0:5900",
+                "http://127.0.0.1:5900/",
+            ),
+            (
+                "address is kept",
+                "192.168.1.5:5901",
+                "http://192.168.1.5:5901/",
+            ),
+            ("ipv6 is bracketed", "[::]:5900", "http://[::1]:5900/"),
+        ] {
+            assert_eq!(browser_url(bound.parse().unwrap()), want, "{name}");
+        }
     }
 
     #[test]

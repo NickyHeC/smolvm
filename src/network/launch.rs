@@ -651,46 +651,26 @@ mod tests {
         assert_eq!(plan.backend, EffectiveNetworkBackend::Tsi);
     }
 
+    /// CIDR and allow-host filtering are enforced by the virtio-net gateway, so
+    /// an explicit virtio-net request passes validation and is never downgraded.
     #[test]
-    fn test_plain_virtio_selects_virtio_backend() {
-        let mut resources = resources();
-        resources.network = true;
-        resources.network_backend = Some(NetworkBackend::VirtioNet);
-        let plan = plan_launch_network(&resources, None, 0);
-        assert_eq!(plan.backend, EffectiveNetworkBackend::VirtioNet);
-    }
-
-    #[test]
-    fn test_ports_work_with_virtio() {
-        let mut resources = resources();
-        resources.network = true;
-        resources.network_backend = Some(NetworkBackend::VirtioNet);
-        let plan = plan_launch_network(&resources, None, 1);
-        assert_eq!(plan.backend, EffectiveNetworkBackend::VirtioNet);
-    }
-
-    #[test]
-    fn test_cidr_policy_stays_virtio() {
-        // CIDR egress policy is enforced by the virtio-net gateway, so it no
-        // longer downgrades an explicit virtio-net request.
-        let mut resources = resources();
-        resources.network = true;
-        resources.network_backend = Some(NetworkBackend::VirtioNet);
-        resources.allowed_cidrs = Some(vec!["1.1.1.1/32".into()]);
-        let plan = plan_launch_network(&resources, None, 0);
-        assert_eq!(plan.backend, EffectiveNetworkBackend::VirtioNet);
-    }
-
-    #[test]
-    fn test_dns_filter_stays_virtio() {
-        // allow-host filtering is now enforced by the virtio-net gateway, so an
-        // explicit virtio-net request is honored rather than downgraded.
-        let mut resources = resources();
-        resources.network = true;
-        resources.network_backend = Some(NetworkBackend::VirtioNet);
+    fn test_explicit_virtio_is_allowed_and_kept() {
         let hosts = ["example.com".to_string()];
-        let plan = plan_launch_network(&resources, Some(&hosts), 0);
-        assert_eq!(plan.backend, EffectiveNetworkBackend::VirtioNet);
+        for (name, cidrs, dns_filter, ports) in [
+            ("plain", None, None, 0),
+            ("published port", None, None, 1),
+            ("cidr policy", Some(vec!["1.1.1.1/32".into()]), None, 0),
+            ("dns filter", None, Some(hosts.as_slice()), 0),
+        ] {
+            let mut resources = resources();
+            resources.network = true;
+            resources.network_backend = Some(NetworkBackend::VirtioNet);
+            resources.allowed_cidrs = cidrs;
+            let valid = validate_requested_network_backend(&resources, dns_filter, ports);
+            assert!(valid.is_ok(), "{name}: {valid:?}");
+            let plan = plan_launch_network(&resources, dns_filter, ports);
+            assert_eq!(plan.backend, EffectiveNetworkBackend::VirtioNet, "{name}");
+        }
     }
 
     #[test]
@@ -738,22 +718,6 @@ mod tests {
     }
 
     #[test]
-    fn test_validate_plain_virtio_allowed() {
-        let mut resources = resources();
-        resources.network = true;
-        resources.network_backend = Some(NetworkBackend::VirtioNet);
-        validate_requested_network_backend(&resources, None, 0).unwrap();
-    }
-
-    #[test]
-    fn test_validate_ports_allowed_for_virtio() {
-        let mut resources = resources();
-        resources.network = true;
-        resources.network_backend = Some(NetworkBackend::VirtioNet);
-        validate_requested_network_backend(&resources, None, 1).unwrap();
-    }
-
-    #[test]
     fn test_ports_default_to_virtio() {
         // Ports with NO explicit backend now auto-select virtio-net (the inbound
         // path) — both in the plan and in validation, so it "just works".
@@ -773,25 +737,5 @@ mod tests {
         resources.network_backend = Some(NetworkBackend::Tsi);
         let err = validate_requested_network_backend(&resources, None, 1).unwrap_err();
         assert!(err.to_string().contains("require the virtio-net backend"));
-    }
-
-    #[test]
-    fn test_validate_cidr_allowed_for_virtio() {
-        // CIDR egress policy is now honored on virtio-net, so validation passes.
-        let mut resources = resources();
-        resources.network = true;
-        resources.network_backend = Some(NetworkBackend::VirtioNet);
-        resources.allowed_cidrs = Some(vec!["1.1.1.1/32".into()]);
-        validate_requested_network_backend(&resources, None, 0).unwrap();
-    }
-
-    #[test]
-    fn test_validate_dns_filter_allowed_for_virtio() {
-        // allow-host is now honored on virtio-net, so validation passes.
-        let mut resources = resources();
-        resources.network = true;
-        resources.network_backend = Some(NetworkBackend::VirtioNet);
-        let hosts = ["example.com".to_string()];
-        validate_requested_network_backend(&resources, Some(&hosts), 0).unwrap();
     }
 }
