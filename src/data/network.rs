@@ -1143,23 +1143,15 @@ mod tests {
     }
 
     #[test]
-    fn port_mapping_spec_rejects_mismatched_range_lengths() {
-        assert!(PortMappingSpec::parse("5173-5175:6173-6174").is_err());
-    }
-
-    #[test]
-    fn port_mapping_spec_rejects_descending_ranges() {
-        assert!(PortMappingSpec::parse("5175-5173").is_err());
-    }
-
-    #[test]
-    fn port_mapping_spec_rejects_zero_in_ranges() {
-        assert!(PortMappingSpec::parse("0-1").is_err());
-    }
-
-    #[test]
-    fn port_mapping_spec_rejects_malformed_ranges() {
-        assert!(PortMappingSpec::parse("5173--5175").is_err());
+    fn port_mapping_spec_rejects_bad_ranges() {
+        for (name, spec) in [
+            ("different lengths", "5173-5175:6173-6174"),
+            ("descending", "5175-5173"),
+            ("port zero", "0-1"),
+            ("malformed", "5173--5175"),
+        ] {
+            assert!(PortMappingSpec::parse(spec).is_err(), "{name}: {spec}");
+        }
     }
 
     #[test]

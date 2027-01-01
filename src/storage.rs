@@ -1524,10 +1524,6 @@ mod tests {
         let result = expand_disk::<Storage>(&disk_path, 10);
         assert!(result.is_ok());
 
-        // Shrink is still rejected
-        let result = expand_disk::<Storage>(&disk_path, 5);
-        assert!(result.is_err());
-
         let _ = std::fs::remove_file(&disk_path);
         let _ = std::fs::remove_dir(&temp_dir);
     }

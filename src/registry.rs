@@ -1149,16 +1149,18 @@ mod tests {
 
     #[test]
     fn rewrite_image_registry_keeps_docker_hub_library_paths() {
-        for image in [
-            "alpine:3.20",
-            "docker.io/alpine:3.20",
-            "index.docker.io/alpine:3.20",
-            "registry-1.docker.io/alpine:3.20",
-            "docker.io/library/alpine:3.20",
+        for (image, want) in [
+            ("alpine:3.18", "alpine:3.18"),
+            ("alpine:3.20", "alpine:3.20"),
+            ("nginx:latest", "nginx:latest"),
+            ("docker.io/alpine:3.20", "alpine:3.20"),
+            ("index.docker.io/alpine:3.20", "alpine:3.20"),
+            ("registry-1.docker.io/alpine:3.20", "alpine:3.20"),
+            ("docker.io/library/alpine:3.20", "alpine:3.20"),
         ] {
             assert_eq!(
                 rewrite_image_registry(image, "mirror.example.com"),
-                "mirror.example.com/library/alpine:3.20",
+                format!("mirror.example.com/library/{want}"),
                 "{image}"
             );
         }
@@ -1350,19 +1352,6 @@ mirror = "ghcr-mirror.example.com"
     }
 
     #[test]
-    fn test_rewrite_image_registry_with_tag() {
-        assert_eq!(
-            rewrite_image_registry("alpine:3.18", "mirror.example.com"),
-            "mirror.example.com/library/alpine:3.18"
-        );
-
-        assert_eq!(
-            rewrite_image_registry("nginx:latest", "mirror.example.com"),
-            "mirror.example.com/library/nginx:latest"
-        );
-    }
-
-    #[test]
     fn test_default_registry_custom() {
         let mut config = RegistryConfig::default();
         config.defaults.registry = Some("custom.registry.io".to_string());
@@ -1372,61 +1361,87 @@ mirror = "ghcr-mirror.example.com"
     // --- Reference parser tests ---
 
     #[test]
-    fn test_reference_bare_name() {
-        let r = Reference::parse("python-dev").unwrap();
-        assert_eq!(r.registry, SMOLMACHINES_REGISTRY);
-        assert_eq!(r.namespace, None);
-        assert_eq!(r.name, "python-dev");
-        assert_eq!(r.tag, None);
-        assert_eq!(r.digest, None);
-    }
-
-    #[test]
-    fn test_reference_name_with_tag() {
-        let r = Reference::parse("python-dev:latest").unwrap();
-        assert_eq!(r.registry, SMOLMACHINES_REGISTRY);
-        assert_eq!(r.namespace, None);
-        assert_eq!(r.name, "python-dev");
-        assert_eq!(r.tag, Some("latest".to_string()));
-        assert_eq!(r.digest, None);
-    }
-
-    #[test]
-    fn test_reference_registry_and_name() {
-        let r = Reference::parse("smolmachines.com/python-dev:latest").unwrap();
-        assert_eq!(r.registry, "smolmachines.com");
-        assert_eq!(r.namespace, None);
-        assert_eq!(r.name, "python-dev");
-        assert_eq!(r.tag, Some("latest".to_string()));
-    }
-
-    #[test]
-    fn test_reference_registry_namespace_name() {
-        let r = Reference::parse("smolmachines.com/binsquare/custom:v1").unwrap();
-        assert_eq!(r.registry, "smolmachines.com");
-        assert_eq!(r.namespace, Some("binsquare".to_string()));
-        assert_eq!(r.name, "custom");
-        assert_eq!(r.tag, Some("v1".to_string()));
-    }
-
-    #[test]
-    fn test_reference_namespace_without_registry() {
-        let r = Reference::parse("binsquare/custom:v1").unwrap();
-        assert_eq!(r.registry, SMOLMACHINES_REGISTRY);
-        assert_eq!(r.namespace, Some("binsquare".to_string()));
-        assert_eq!(r.name, "custom");
-        assert_eq!(r.tag, Some("v1".to_string()));
-    }
-
-    #[test]
-    fn test_reference_digest() {
+    fn test_reference_parts() {
         let digest = "sha256:abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789";
-        let input = format!("python-dev@{}", digest);
-        let r = Reference::parse(&input).unwrap();
-        assert_eq!(r.registry, SMOLMACHINES_REGISTRY);
-        assert_eq!(r.name, "python-dev");
-        assert_eq!(r.tag, None);
-        assert_eq!(r.digest, Some(digest.to_string()));
+        let by_digest = format!("python-dev@{digest}");
+        let smol = SMOLMACHINES_REGISTRY;
+        for (input, registry, namespace, name, tag, digest) in [
+            ("python-dev", smol, None, "python-dev", None, None),
+            (
+                "python-dev:latest",
+                smol,
+                None,
+                "python-dev",
+                Some("latest"),
+                None,
+            ),
+            (
+                "smolmachines.com/python-dev:latest",
+                "smolmachines.com",
+                None,
+                "python-dev",
+                Some("latest"),
+                None,
+            ),
+            (
+                "smolmachines.com/binsquare/custom:v1",
+                "smolmachines.com",
+                Some("binsquare"),
+                "custom",
+                Some("v1"),
+                None,
+            ),
+            (
+                "binsquare/custom:v1",
+                smol,
+                Some("binsquare"),
+                "custom",
+                Some("v1"),
+                None,
+            ),
+            (&by_digest, smol, None, "python-dev", None, Some(digest)),
+            (
+                "localhost:5000/myimage:latest",
+                "localhost:5000",
+                None,
+                "myimage",
+                Some("latest"),
+                None,
+            ),
+            (
+                "ghcr.io/org/team/machine:latest",
+                "ghcr.io",
+                Some("org/team"),
+                "machine",
+                Some("latest"),
+                None,
+            ),
+            (
+                "us-docker.pkg.dev/project/repo/image:v2",
+                "us-docker.pkg.dev",
+                Some("project/repo"),
+                "image",
+                Some("v2"),
+                None,
+            ),
+            (
+                "localhost:5000/a/b/c:dev",
+                "localhost:5000",
+                Some("a/b"),
+                "c",
+                Some("dev"),
+                None,
+            ),
+        ] {
+            let r = Reference::parse(input).unwrap_or_else(|e| panic!("{input}: {}", e.reason));
+            assert_eq!(r.registry, registry, "{input}");
+            assert_eq!(r.namespace.as_deref(), namespace, "{input}");
+            assert_eq!(r.name, name, "{input}");
+            assert_eq!(r.tag.as_deref(), tag, "{input}");
+            assert_eq!(r.digest.as_deref(), digest, "{input}");
+            let repository = namespace.map_or(name.to_string(), |ns| format!("{ns}/{name}"));
+            assert_eq!(r.repository(), repository, "{input}");
+        }
     }
 
     #[test]
@@ -1464,15 +1479,6 @@ mirror = "ghcr-mirror.example.com"
     }
 
     #[test]
-    fn test_reference_registry_with_port() {
-        let r = Reference::parse("localhost:5000/myimage:latest").unwrap();
-        assert_eq!(r.registry, "localhost:5000");
-        assert_eq!(r.namespace, None);
-        assert_eq!(r.name, "myimage");
-        assert_eq!(r.tag, Some("latest".to_string()));
-    }
-
-    #[test]
     fn test_reference_display() {
         let r = Reference::parse("python-dev:latest").unwrap();
         assert_eq!(
@@ -1500,93 +1506,41 @@ mirror = "ghcr-mirror.example.com"
     }
 
     #[test]
-    fn test_reference_error_empty() {
-        let err = Reference::parse("").unwrap_err();
-        assert_eq!(err.reason, "empty reference");
-        assert!(Reference::parse("  ").is_err());
-    }
-
-    #[test]
-    fn test_reference_error_invalid_digest_algorithm() {
-        let err = Reference::parse("python-dev@md5:abc123").unwrap_err();
-        assert!(err.reason.contains("unsupported digest algorithm"));
-    }
-
-    #[test]
-    fn test_reference_error_digest_too_short() {
-        let err = Reference::parse("python-dev@sha256:tooshort").unwrap_err();
-        assert!(err.reason.contains("hex chars, expected 64"));
-    }
-
-    #[test]
-    fn test_reference_error_digest_non_hex() {
-        // 64 chars but contains 'g' which is not hex
-        let bad = format!(
-            "python-dev@sha256:{}",
-            "abcdef0123456789abcdef0123456789abcdef0123456789abcdef01234567g9"
-        );
-        let err = Reference::parse(&bad).unwrap_err();
-        assert!(err.reason.contains("non-hex"));
-    }
-
-    #[test]
-    fn test_reference_error_empty_tag() {
-        let err = Reference::parse("python-dev:").unwrap_err();
-        assert_eq!(err.reason, "empty tag");
-    }
-
-    #[test]
-    fn test_reference_deep_path_ghcr() {
-        // ghcr.io/org/team/machine:latest
-        let r = Reference::parse("ghcr.io/org/team/machine:latest").unwrap();
-        assert_eq!(r.registry, "ghcr.io");
-        assert_eq!(r.namespace, Some("org/team".to_string()));
-        assert_eq!(r.name, "machine");
-        assert_eq!(r.tag, Some("latest".to_string()));
-        assert_eq!(r.repository(), "org/team/machine");
-    }
-
-    #[test]
-    fn test_reference_deep_path_gcr() {
-        // us-docker.pkg.dev/project/repo/image:tag (GCR Artifact Registry style)
-        let r = Reference::parse("us-docker.pkg.dev/project/repo/image:v2").unwrap();
-        assert_eq!(r.registry, "us-docker.pkg.dev");
-        assert_eq!(r.namespace, Some("project/repo".to_string()));
-        assert_eq!(r.name, "image");
-        assert_eq!(r.tag, Some("v2".to_string()));
-        assert_eq!(r.repository(), "project/repo/image");
-    }
-
-    #[test]
-    fn test_reference_deep_path_localhost() {
-        // localhost:5000/a/b/c:dev
-        let r = Reference::parse("localhost:5000/a/b/c:dev").unwrap();
-        assert_eq!(r.registry, "localhost:5000");
-        assert_eq!(r.namespace, Some("a/b".to_string()));
-        assert_eq!(r.name, "c");
-        assert_eq!(r.tag, Some("dev".to_string()));
-    }
-
-    #[test]
-    fn test_reference_deep_path_explicit_registry_required() {
-        // 4+ components without a registry hostname — must fail
-        let err = Reference::parse("org/team/repo/image:latest").unwrap_err();
-        assert!(
-            err.reason.contains("doesn't look like a registry hostname"),
-            "unexpected reason: {}",
-            err.reason
-        );
-    }
-
-    #[test]
-    fn test_reference_rejects_empty_path_components() {
-        // Double slashes produce empty components — must be caught
-        let err = Reference::parse("ghcr.io/org//machine:latest").unwrap_err();
-        assert!(
-            err.reason.contains("empty repository component"),
-            "unexpected reason: {}",
-            err.reason
-        );
+    fn test_malformed_references_say_why() {
+        // 64 characters, but 'g' is not hex.
+        let non_hex =
+            "python-dev@sha256:abcdef0123456789abcdef0123456789abcdef0123456789abcdef01234567g9";
+        for (name, input, reason) in [
+            ("empty", "", "empty reference"),
+            ("blank", "  ", "empty reference"),
+            (
+                "digest algorithm",
+                "python-dev@md5:abc123",
+                "unsupported digest algorithm",
+            ),
+            (
+                "short digest",
+                "python-dev@sha256:tooshort",
+                "hex chars, expected 64",
+            ),
+            ("digest not hex", non_hex, "non-hex"),
+            ("empty tag", "python-dev:", "empty tag"),
+            (
+                "deep path without a registry",
+                "org/team/repo/image:latest",
+                "doesn't look like a registry hostname",
+            ),
+            (
+                "double slash",
+                "ghcr.io/org//machine:latest",
+                "empty repository component",
+            ),
+        ] {
+            let Err(err) = Reference::parse(input) else {
+                panic!("{name}: accepted");
+            };
+            assert!(err.reason.contains(reason), "{name}: {}", err.reason);
+        }
     }
 
     #[test]

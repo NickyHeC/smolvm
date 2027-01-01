@@ -1092,9 +1092,15 @@ mod tests {
 
     #[test]
     fn test_parse_mount_spec_invalid() {
-        assert!(HostMount::parse(&["/only/one/path".to_string()]).is_err());
-        assert!(HostMount::parse(&["".to_string()]).is_err());
-        assert!(HostMount::parse(&["/a:/b:/c:/d".to_string()]).is_err());
+        for (name, spec) in [
+            ("one path", "/only/one/path"),
+            ("empty", ""),
+            ("four paths", "/a:/b:/c:/d"),
+            ("unknown mode", "/host:/guest:invalid"),
+            ("text after the mode", "/a:/b:ro:extra"),
+        ] {
+            assert!(HostMount::parse(&[spec.to_string()]).is_err(), "{name}");
+        }
     }
 
     #[test]
@@ -1112,18 +1118,6 @@ mod tests {
         assert_eq!(mount.target, PathBuf::from("/guest/path"));
 
         let _ = std::fs::remove_dir_all(&temp_dir);
-    }
-
-    #[test]
-    fn test_parse_mount_spec_invalid_mode() {
-        let result = HostMount::parse(&["/host:/guest:invalid".to_string()]);
-        assert!(result.is_err());
-    }
-
-    #[test]
-    fn test_parse_mount_spec_too_many_colons() {
-        let result = HostMount::parse(&["/a:/b:ro:extra".to_string()]);
-        assert!(result.is_err());
     }
 
     #[test]

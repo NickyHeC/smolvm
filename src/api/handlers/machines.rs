@@ -10657,16 +10657,6 @@ mod tests {
     }
 
     #[test]
-    fn test_record_to_info_with_network() {
-        let record = VmRecord::new("network-vm".to_string(), 1, 512, vec![], vec![], true);
-
-        let info = record_to_info("network-vm", &record);
-
-        assert_eq!(info.name, "network-vm");
-        assert!(info.network);
-    }
-
-    #[test]
     fn test_record_to_info_echoes_backend_and_cidrs() {
         let mut record = VmRecord::new("policy-vm".to_string(), 1, 512, vec![], vec![], true);
         record.network_backend = Some(crate::network::NetworkBackend::VirtioNet);
@@ -10674,6 +10664,7 @@ mod tests {
 
         let info = record_to_info("policy-vm", &record);
 
+        assert!(info.network);
         assert_eq!(
             info.network_backend,
             Some(crate::network::NetworkBackend::VirtioNet)
