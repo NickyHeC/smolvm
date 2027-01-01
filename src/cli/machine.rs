@@ -4074,27 +4074,60 @@ mod tests {
     }
 
     #[test]
-    fn create_accepts_keep_identity() {
-        let cli = TestMachineCli::try_parse_from([
-            "machine",
-            "create",
-            "--name",
-            "desk-2",
-            "--from",
-            "save.checkpoint",
-            "--keep-identity",
-        ])
-        .unwrap();
-        let MachineCmd::Create(cmd) = cli.command else {
-            panic!("expected machine create");
-        };
-        assert!(cmd.keep_identity);
-        let cli =
-            TestMachineCli::try_parse_from(["machine", "create", "--name", "desk-3"]).unwrap();
-        let MachineCmd::Create(cmd) = cli.command else {
-            panic!("expected machine create");
-        };
-        assert!(!cmd.keep_identity);
+    fn single_flags_reach_their_command() {
+        use smolvm::data::resources::BlockIoEngine;
+        use MachineCmd::{Create, Logs, Run, Stats, Update};
+
+        type Case = (&'static str, fn(&MachineCmd) -> bool);
+        let cases: [Case; 10] = [
+            (
+                "create --name desk-2 --from save.checkpoint --keep-identity",
+                |c| matches!(c, Create(c) if c.keep_identity),
+            ),
+            (
+                "create --name desk-3",
+                |c| matches!(c, Create(c) if !c.keep_identity && c.block_io.is_none()),
+            ),
+            (
+                "create --name worker --stop-on-exit",
+                |c| matches!(c, Create(c) if c.stop_on_exit),
+            ),
+            (
+                "create --name golden --auto-graph",
+                |c| matches!(c, Create(c) if c.auto_graph),
+            ),
+            (
+                "create --name queued --block-io async",
+                |c| matches!(c, Create(c) if c.block_io == Some(BlockIoEngine::Async)),
+            ),
+            (
+                "update --name queued --block-io sync",
+                |c| matches!(c, Update(c) if c.block_io == Some(BlockIoEngine::Sync)),
+            ),
+            (
+                "run -d --name foo --image alpine",
+                |c| matches!(c, Run(c) if c.detach && c.name.as_deref() == Some("foo")),
+            ),
+            (
+                // Auto-graph implies CUDA later, during the parameter merge.
+                "run --auto-graph --image alpine -- true",
+                |c| matches!(c, Run(c) if c.auto_graph && !c.cuda),
+            ),
+            (
+                "logs --name worker -f --tail 20",
+                |c| matches!(c, Logs(c) if c.follow && c.tail == Some(20)),
+            ),
+            (
+                "stats --name web --json",
+                |c| matches!(c, Stats(c) if c.json && c.name.as_deref() == Some("web")),
+            ),
+        ];
+        for (line, reached) in cases {
+            let args = std::iter::once("machine").chain(line.split(' '));
+            let cli = TestMachineCli::try_parse_from(args)
+                .unwrap_or_else(|e| panic!("machine {line}: {e}"));
+            assert!(reached(&cli.command), "machine {line}: flag was lost");
+        }
     }
 
     #[test]
@@ -4187,18 +4220,6 @@ mod tests {
     }
 
     #[test]
-    fn stats_takes_a_machine_name_and_json() {
-        let Ok(MachineCmd::Stats(stats)) =
-            TestMachineCli::try_parse_from(["machine", "stats", "--name", "web", "--json"])
-                .map(|cli| cli.command)
-        else {
-            panic!("expected machine stats");
-        };
-        assert_eq!(stats.name.as_deref(), Some("web"));
-        assert!(stats.json);
-    }
-
-    #[test]
     fn live_resize_accepts_absolute_resource_targets() {
         for (flag, value) in [
             ("--cpus", "4"),
@@ -4263,19 +4284,6 @@ mod tests {
                 PortMapping::new(5175, 6175),
             ]
         );
-    }
-
-    #[test]
-    fn run_detach_accepts_name_flag() {
-        let cli = TestMachineCli::parse_from([
-            "machine", "run", "-d", "--name", "foo", "--image", "alpine",
-        ]);
-
-        let MachineCmd::Run(cmd) = cli.command else {
-            panic!("expected machine run command");
-        };
-        assert_eq!(cmd.name, Some("foo".to_string()));
-        assert!(cmd.detach);
     }
 
     #[test]
@@ -4504,35 +4512,6 @@ mod tests {
     }
 
     #[test]
-    fn run_accepts_auto_graph_flag() {
-        let cli = TestMachineCli::parse_from([
-            "machine",
-            "run",
-            "--auto-graph",
-            "--image",
-            "alpine",
-            "--",
-            "true",
-        ]);
-
-        let MachineCmd::Run(cmd) = cli.command else {
-            panic!("expected machine run command");
-        };
-        assert!(cmd.auto_graph);
-        assert!(!cmd.cuda, "auto-graph implies CUDA during parameter merge");
-    }
-
-    #[test]
-    fn create_accepts_stop_on_exit_flag() {
-        let cli =
-            TestMachineCli::parse_from(["machine", "create", "--name", "worker", "--stop-on-exit"]);
-        let MachineCmd::Create(cmd) = cli.command else {
-            panic!("expected machine create command");
-        };
-        assert!(cmd.stop_on_exit);
-    }
-
-    #[test]
     fn create_and_stop_accept_stop_settings_and_reject_bad_ones() {
         let cli = TestMachineCli::parse_from([
             "machine",
@@ -4570,29 +4549,6 @@ mod tests {
         ] {
             assert!(TestMachineCli::try_parse_from(&bad).is_err(), "{bad:?}");
         }
-    }
-
-    #[test]
-    fn logs_accepts_follow_and_tail() {
-        let cli = TestMachineCli::parse_from([
-            "machine", "logs", "--name", "worker", "-f", "--tail", "20",
-        ]);
-        let MachineCmd::Logs(cmd) = cli.command else {
-            panic!("expected machine logs command");
-        };
-        assert!(cmd.follow);
-        assert_eq!(cmd.tail, Some(20));
-    }
-
-    #[test]
-    fn create_accepts_auto_graph_flag() {
-        let cli =
-            TestMachineCli::parse_from(["machine", "create", "--name", "golden", "--auto-graph"]);
-
-        let MachineCmd::Create(cmd) = cli.command else {
-            panic!("expected machine create command");
-        };
-        assert!(cmd.auto_graph);
     }
 
     /// `--disk` is repeatable and order-preserving: the guest sees them as
@@ -5253,47 +5209,6 @@ mod tests {
         ])
         .is_err());
         assert!(parse_external_interceptor(Some(endpoint.addr), None).is_err());
-    }
-
-    #[test]
-    fn block_io_defaults_to_unset_and_accepts_async() {
-        let cli = TestMachineCli::parse_from(["machine", "create", "--name", "default"]);
-        let MachineCmd::Create(cmd) = cli.command else {
-            panic!("expected machine create command");
-        };
-        assert_eq!(cmd.block_io, None);
-
-        let cli = TestMachineCli::parse_from([
-            "machine",
-            "create",
-            "--name",
-            "queued",
-            "--block-io",
-            "async",
-        ]);
-        let MachineCmd::Create(cmd) = cli.command else {
-            panic!("expected machine create command");
-        };
-        assert_eq!(
-            cmd.block_io,
-            Some(smolvm::data::resources::BlockIoEngine::Async)
-        );
-
-        let cli = TestMachineCli::parse_from([
-            "machine",
-            "update",
-            "--name",
-            "queued",
-            "--block-io",
-            "sync",
-        ]);
-        let MachineCmd::Update(cmd) = cli.command else {
-            panic!("expected machine update command");
-        };
-        assert_eq!(
-            cmd.block_io,
-            Some(smolvm::data::resources::BlockIoEngine::Sync)
-        );
     }
 
     // Documents the clap parsing behaviour: positionals before "--" land in

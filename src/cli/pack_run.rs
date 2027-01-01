@@ -3206,50 +3206,50 @@ mod tests {
     }
 
     #[test]
-    fn resolved_policy_decides_network_instead_of_the_baked_manifest() {
-        // The baked artifact's manifest records the bake VM's networking
-        // (enabled, for the pull); the workload asked for none. The override
-        // must win.
-        let closed = ResolvedEgressPolicy {
-            network_override: Some(false),
-            image_reference: false,
-            allowed_cidrs: None,
-            dns_filter_hosts: None,
-            block_private: None,
-            enforce_sni: false,
-            egress_rules: Vec::new(),
-        };
-        assert!(!effective_network(Some(&closed), false, true));
-
-        let open = ResolvedEgressPolicy {
-            network_override: Some(true),
+    fn the_policy_then_the_flag_or_the_manifest_decides_the_network() {
+        let policy = |network_override| ResolvedEgressPolicy {
+            network_override,
             ..Default::default()
         };
-        assert!(effective_network(Some(&open), false, false));
-    }
-
-    #[test]
-    fn policy_without_override_keeps_the_manifest_default() {
         // A user-supplied `.smolmachine` carries its packaged intent: the
         // allow-list rides along but the manifest still decides the default.
-        let policy = ResolvedEgressPolicy {
-            network_override: None,
-            image_reference: false,
+        let allow_list = ResolvedEgressPolicy {
             allowed_cidrs: Some(vec!["140.82.112.0/20".to_string()]),
             dns_filter_hosts: Some(vec!["github.com".to_string()]),
-            block_private: None,
-            enforce_sni: false,
-            egress_rules: Vec::new(),
+            ..Default::default()
         };
-        assert!(effective_network(Some(&policy), false, true));
-        assert!(!effective_network(Some(&policy), false, false));
-    }
-
-    #[test]
-    fn no_policy_leaves_the_flag_and_manifest_to_decide() {
-        assert!(!effective_network(None, false, false));
-        assert!(effective_network(None, true, false));
-        assert!(effective_network(None, false, true));
+        let (closed, open) = (policy(Some(false)), policy(Some(true)));
+        for (name, egress, flag, manifest, want) in [
+            // The manifest records the bake VM's networking, enabled for the
+            // pull; a workload that asked for none must get none.
+            (
+                "closed beats the manifest",
+                Some(&closed),
+                false,
+                true,
+                false,
+            ),
+            ("open beats the manifest", Some(&open), false, false, true),
+            (
+                "allow-list, manifest on",
+                Some(&allow_list),
+                false,
+                true,
+                true,
+            ),
+            (
+                "allow-list, manifest off",
+                Some(&allow_list),
+                false,
+                false,
+                false,
+            ),
+            ("no policy, both off", None, false, false, false),
+            ("no policy, flag", None, true, false, true),
+            ("no policy, manifest", None, false, true, true),
+        ] {
+            assert_eq!(effective_network(egress, flag, manifest), want, "{name}");
+        }
     }
 
     #[test]
@@ -3404,22 +3404,19 @@ mod tests {
     }
 
     #[test]
-    fn ssh_agent_forwarding_is_disabled_without_flag() {
-        assert_eq!(resolve_ssh_agent_socket_value(false, None).unwrap(), None);
-    }
-
-    #[test]
-    fn ssh_agent_forwarding_requires_a_host_socket() {
-        let error = resolve_ssh_agent_socket_value(true, None).unwrap_err();
-        assert!(error.to_string().contains("SSH_AUTH_SOCK"));
-    }
-
-    #[test]
-    fn ssh_agent_forwarding_uses_the_host_socket_path() {
-        let socket = std::ffi::OsString::from("/tmp/ssh-agent.sock");
-        assert_eq!(
-            resolve_ssh_agent_socket_value(true, Some(socket)).unwrap(),
-            Some(PathBuf::from("/tmp/ssh-agent.sock"))
-        );
+    fn ssh_agent_forwarding_needs_the_flag_and_a_host_socket() {
+        let path = "/tmp/ssh-agent.sock";
+        for (name, flag, socket, want) in [
+            ("no flag", false, None, Ok(None)),
+            ("no host socket", true, None, Err("SSH_AUTH_SOCK")),
+            ("flag and socket", true, Some(path), Ok(Some(path))),
+        ] {
+            let got = resolve_ssh_agent_socket_value(flag, socket.map(Into::into));
+            match (got, want) {
+                (Ok(got), Ok(want)) => assert_eq!(got, want.map(PathBuf::from), "{name}"),
+                (Err(e), Err(part)) => assert!(e.to_string().contains(part), "{name}: {e}"),
+                (got, want) => panic!("{name}: got {got:?}, want {want:?}"),
+            }
+        }
     }
 }

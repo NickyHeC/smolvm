@@ -5054,52 +5054,50 @@ mod init_runner_tests {
     }
 
     #[test]
-    fn format_init_failure_includes_stderr_only() {
-        // Single stream → no "stdout:" / "stderr:" labels needed; the
-        // colon-prefixed form keeps the message compact for the common
-        // case of a tool writing only to stderr.
-        let msg = format_init_failure(0, 1, "", "command not found");
-        assert_eq!(msg, "init[0] failed (exit 1): command not found");
-    }
-
-    #[test]
-    fn format_init_failure_includes_stdout_only() {
-        // Some tools emit their failure reason on stdout instead of
-        // stderr (curl with -s, certain pacman/apt failure modes).
-        // Dropping stdout would leave the operator with just an exit
-        // code and no explanation.
-        let msg = format_init_failure(2, 127, "could not resolve mirror", "");
-        assert_eq!(msg, "init[2] failed (exit 127): could not resolve mirror");
-    }
-
-    #[test]
-    fn format_init_failure_combines_both_streams() {
-        // Both populated: stderr leads (canonical error channel) but
-        // stdout follows so package-manager errors that put the real
-        // reason on stdout are still visible. Single-line for greppability.
-        let msg = format_init_failure(0, 2, "saw 3 errors", "fatal: aborting");
-        assert_eq!(
-            msg,
-            "init[0] failed (exit 2): fatal: aborting; stdout: saw 3 errors"
-        );
-    }
-
-    #[test]
-    fn format_init_failure_handles_empty_streams() {
-        // Some commands exit non-zero with no output (e.g. `false`).
-        // The error must still be informative — the index + exit code
-        // alone tell the user which command failed and how.
-        let msg = format_init_failure(5, 1, "", "");
-        assert_eq!(msg, "init[5] failed (exit 1)");
-    }
-
-    #[test]
-    fn format_init_failure_trims_whitespace() {
-        // Subprocess output usually ends in a trailing newline; the
-        // formatter trims so the assembled message doesn't have weird
-        // mid-line breaks.
-        let msg = format_init_failure(0, 1, "  ", "  bad thing happened  \n");
-        assert_eq!(msg, "init[0] failed (exit 1): bad thing happened");
+    fn format_init_failure_shows_what_the_command_said() {
+        for (name, (index, code), stdout, stderr, want) in [
+            (
+                "stderr only, no label",
+                (0, 1),
+                "",
+                "command not found",
+                "init[0] failed (exit 1): command not found",
+            ),
+            (
+                // Some tools give their reason on stdout (curl -s, pacman, apt).
+                "stdout only, no label",
+                (2, 127),
+                "could not resolve mirror",
+                "",
+                "init[2] failed (exit 127): could not resolve mirror",
+            ),
+            (
+                // stderr leads, and one line stays easy to grep.
+                "both streams",
+                (0, 2),
+                "saw 3 errors",
+                "fatal: aborting",
+                "init[0] failed (exit 2): fatal: aborting; stdout: saw 3 errors",
+            ),
+            (
+                // The index and the exit code still name the command.
+                "no output",
+                (5, 1),
+                "",
+                "",
+                "init[5] failed (exit 1)",
+            ),
+            (
+                "surrounding whitespace",
+                (0, 1),
+                "  ",
+                "  bad thing happened  \n",
+                "init[0] failed (exit 1): bad thing happened",
+            ),
+        ] {
+            let msg = format_init_failure(index, code, stdout, stderr);
+            assert_eq!(msg, want, "{name}");
+        }
     }
 
     #[test]

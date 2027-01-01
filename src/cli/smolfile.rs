@@ -1471,19 +1471,18 @@ allow_private = ["192.168.1.0/24"]
     }
 
     #[test]
-    fn a_malformed_deny_cidr_is_rejected_at_parse_time() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("Smolfile");
-        std::fs::write(
-            &path,
-            "image = \"alpine\"\n[network]\ndeny_cidrs = [\"10.0.0.0/33\"]\n",
-        )
-        .unwrap();
-        let error = match build_from_smolfile(path) {
-            Ok(_) => panic!("a malformed deny CIDR must be rejected"),
-            Err(error) => error.to_string(),
-        };
-        assert!(error.contains("deny_cidrs"), "{error}");
+    fn a_malformed_network_rule_is_rejected_at_parse_time() {
+        for (key, value) in [("deny_cidrs", "10.0.0.0/33"), ("allow_udp", "10.0.0.0/8:0")] {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("Smolfile");
+            let text = format!("image = \"alpine\"\n[network]\n{key} = [\"{value}\"]\n");
+            std::fs::write(&path, text).unwrap();
+            let error = match build_from_smolfile(path) {
+                Ok(_) => panic!("{key}: {value} must be rejected"),
+                Err(error) => error.to_string(),
+            };
+            assert!(error.contains(key), "{key}: {error}");
+        }
     }
 
     #[test]
@@ -1525,22 +1524,6 @@ allow_private = ["192.168.1.0/24"]
                 (Some(Udp), "203.0.113.0/24", Some((443, 443)), Allow),
             ]
         );
-    }
-
-    #[test]
-    fn a_malformed_allow_udp_is_rejected_at_parse_time() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("Smolfile");
-        std::fs::write(
-            &path,
-            "image = \"alpine\"\n[network]\nallow_udp = [\"10.0.0.0/8:0\"]\n",
-        )
-        .unwrap();
-        let error = match build_from_smolfile(path) {
-            Ok(_) => panic!("a malformed UDP allow must be rejected"),
-            Err(error) => error.to_string(),
-        };
-        assert!(error.contains("allow_udp"), "{error}");
     }
 
     /// An unusable value must be rejected where it is written, naming the flag
@@ -1883,53 +1866,35 @@ mod resource_cap_precedence_tests {
         .expect("params")
     }
 
-    /// The bug: `--cpus 4` against a Smolfile saying 8 yielded 8, because 4 is
-    /// the default and the resolver could not tell "typed the default" from
-    /// "typed nothing". An explicit flag must win regardless of its value.
+    /// A flag beats the Smolfile, which beats the default. `--cpus 4` against a
+    /// Smolfile saying 8 once yielded 8, because 4 is the default and the
+    /// resolver could not tell "typed the default" from "typed nothing".
     #[test]
-    fn an_explicit_default_valued_flag_still_overrides_the_smolfile() {
-        let (_d, path) = smolfile("image = \"alpine\"\ncpus = 8\nmemory = 16384\n");
-
-        let p = create(
-            Some(DEFAULT_MICROVM_CPU_COUNT),
-            Some(DEFAULT_MICROVM_MEMORY_MIB),
-            vec![],
-            Some(path),
-        );
-
-        assert_eq!(
-            p.cpus, DEFAULT_MICROVM_CPU_COUNT,
-            "--cpus was silently dropped"
-        );
-        assert_eq!(
-            p.mem, DEFAULT_MICROVM_MEMORY_MIB,
-            "--mem was silently dropped"
-        );
-    }
-
-    /// With no flag, the Smolfile's cap applies.
-    #[test]
-    fn the_smolfile_cap_applies_when_no_flag_is_given() {
-        let (_d, path) = smolfile("image = \"alpine\"\ncpus = 8\nmemory = 16384\n");
-
-        let p = create(None, None, vec![], Some(path));
-
-        assert_eq!((p.cpus, p.mem), (8, 16384));
-    }
-
-    /// With neither, the default applies exactly once.
-    #[test]
-    fn the_default_applies_only_when_nothing_else_spoke() {
-        let (_d, path) = smolfile("image = \"alpine\"\n");
-
-        let with_smolfile = create(None, None, vec![], Some(path));
-        let without = create(None, None, vec![], None);
-
-        for p in [with_smolfile, without] {
-            assert_eq!(
-                (p.cpus, p.mem),
-                (DEFAULT_MICROVM_CPU_COUNT, default_microvm_memory_mib())
-            );
+    fn resources_come_from_the_flag_then_the_smolfile_then_the_default() {
+        let capped = "image = \"alpine\"\ncpus = 8\nmemory = 16384\n";
+        let uncapped = "image = \"alpine\"\n";
+        let (cpus, mem) = (DEFAULT_MICROVM_CPU_COUNT, DEFAULT_MICROVM_MEMORY_MIB);
+        let default = (cpus, default_microvm_memory_mib());
+        for (name, flags, text, want) in [
+            (
+                "flag with the default value",
+                (Some(cpus), Some(mem)),
+                Some(capped),
+                (cpus, mem),
+            ),
+            ("smolfile", (None, None), Some(capped), (8, 16384)),
+            (
+                "smolfile without a cap",
+                (None, None),
+                Some(uncapped),
+                default,
+            ),
+            ("nothing set", (None, None), None, default),
+        ] {
+            let file = text.map(smolfile);
+            let path = file.as_ref().map(|(_dir, path)| path.clone());
+            let p = create(flags.0, flags.1, vec![], path);
+            assert_eq!((p.cpus, p.mem), want, "{name}");
         }
     }
 
