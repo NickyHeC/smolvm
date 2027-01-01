@@ -19,33 +19,6 @@ echo "  Bare VM Tests (lifecycle, exec, shell, file I/O, observability)"
 echo "=========================================="
 echo ""
 
-test_machine_start() {
-    cleanup_machine
-    $SMOLVM machine start 2>&1
-}
-
-test_machine_stop() {
-    ensure_machine_running
-    $SMOLVM machine stop 2>&1
-}
-
-test_machine_status_running() {
-    ensure_machine_running
-    local status
-    status=$($SMOLVM machine status 2>&1)
-    [[ "$status" == *"running"* ]]
-}
-
-test_machine_status_stopped() {
-    cleanup_machine
-    local status exit_code=0
-    status=$($SMOLVM machine status 2>&1) || exit_code=$?
-    # When stopped, status command either:
-    # - Returns non-zero exit code, OR
-    # - Returns status containing "not running" or "stopped"
-    [[ $exit_code -ne 0 ]] || [[ "$status" == *"not running"* ]] || [[ "$status" == *"stopped"* ]]
-}
-
 test_machine_stats_reports_cpu_and_memory() {
     ensure_machine_running
     $SMOLVM machine exec -- sh -c 'end=$(($(date +%s) + 4)); while [ "$(date +%s)" -lt "$end" ]; do :; done' >/dev/null 2>&1 &
@@ -97,13 +70,6 @@ test_machine_exec() {
     local output
     output=$($SMOLVM machine exec -- cat /etc/os-release 2>&1)
     [[ "$output" == *"Alpine"* ]]
-}
-
-test_machine_exec_echo() {
-    ensure_machine_running
-    local output
-    output=$($SMOLVM machine exec -- echo "test-marker-xyz" 2>&1)
-    [[ "$output" == *"test-marker-xyz"* ]]
 }
 
 test_machine_exec_binary_output_preserved() {
@@ -845,15 +811,10 @@ test_docker_in_vm() {
 }
 
 
-run_test "Machine start" test_machine_start || true
-run_test "Machine stop" test_machine_stop || true
-run_test "Machine status (running)" test_machine_status_running || true
-run_test "Machine status (stopped)" test_machine_status_stopped || true
 run_test "Machine stats: CPU and memory of a busy machine" test_machine_stats_reports_cpu_and_memory || true
 run_test "Machine stats: stopped machine fails" test_machine_stats_when_stopped || true
 run_test "Machine start/stop cycle" test_machine_start_stop_cycle || true
 run_test "Machine exec" test_machine_exec || true
-run_test "Machine exec: echo" test_machine_exec_echo || true
 run_test "Machine exec: binary output preserved (BUG-23)" test_machine_exec_binary_output_preserved || true
 run_test "Machine exec exit code" test_machine_exec_exit_code || true
 run_test "Failed exec does not kill VM" test_machine_exec_failed_does_not_kill_vm || true

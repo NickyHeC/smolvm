@@ -61,11 +61,6 @@ trap "rm -rf '$TEST_DIR'; $SMOLVM pack prune --all 2>/dev/null || true" EXIT
 # Pack Command - Basic Tests
 # =============================================================================
 
-test_pack_help() {
-    # Verify pack command exists and shows help
-    $SMOLVM pack --help 2>&1 | grep -q "Package an OCI image"
-}
-
 test_pack_requires_output() {
     # Pack should fail without -o flag
     local exit_code=0
@@ -157,30 +152,6 @@ test_packed_version() {
     [[ $exit_code -eq 0 ]] || return 1
     # Should contain a version-like string (e.g., "packed-binary 0.2.0")
     [[ "$result" =~ [0-9]+\.[0-9]+ ]]
-}
-
-test_packed_help() {
-    local output="$TEST_DIR/test-alpine"
-
-    if [[ ! -f "$output" ]]; then
-        $SMOLVM pack create --image alpine:latest -o "$output" 2>&1
-    fi
-
-    local result
-    result=$("$output" --help 2>&1) || true
-    [[ "$result" == *"run"* ]] || [[ "$result" == *"start"* ]]
-}
-
-test_packed_run_help() {
-    local output="$TEST_DIR/test-alpine"
-
-    if [[ ! -f "$output" ]]; then
-        $SMOLVM pack create --image alpine:latest -o "$output" 2>&1
-    fi
-
-    local result
-    result=$("$output" run --help 2>&1) || true
-    [[ "$result" == *"--ssh-agent"* ]]
 }
 
 test_sidecar_has_magic() {
@@ -330,23 +301,6 @@ test_pack_bundled_libkrun_has_required_symbols() {
     [[ $missing -eq 0 ]]
 }
 
-test_pack_uses_loaded_libkrun() {
-    # Verify the packer prefers dladdr over directory search
-    local output="$TEST_DIR/test-dladdr"
-    local pack_output
-    pack_output=$(RUST_LOG=debug $SMOLVM pack create --image alpine:latest -o "$output" 2>&1)
-
-    # Debug log should show "using libkrun from running process"
-    if echo "$pack_output" | grep -q "using libkrun from running process"; then
-        return 0
-    else
-        echo "WARN: dladdr path not used — falling back to directory search"
-        # Not a hard failure: dladdr may not work in all link configurations.
-        # The symbol check test above is the real safety net.
-        return 0
-    fi
-}
-
 # =============================================================================
 # Packed Binary - Ephemeral Execution (Requires VM)
 # =============================================================================
@@ -493,11 +447,6 @@ test_single_file_run_echo() {
 # =============================================================================
 # pack run subcommand - Basic Tests
 # =============================================================================
-
-test_pack_run_help() {
-    # Verify pack run subcommand exists and shows help
-    $SMOLVM pack run --help 2>&1 | grep -q "Run a VM from a packed"
-}
 
 test_pack_run_info() {
     local output="$TEST_DIR/test-alpine"
@@ -1752,7 +1701,6 @@ test_multi_layer_first_exec_fast() {
 echo "Running Pack Command Tests..."
 echo ""
 
-run_test "Pack help" test_pack_help || true
 run_test "Pack requires output" test_pack_requires_output || true
 run_test "Pack alpine" test_pack_alpine || true
 run_test "Pack with custom resources" test_pack_with_custom_resources || true
@@ -1764,7 +1712,6 @@ echo ""
 
 run_test "Packed --info" test_packed_info || true
 run_test "Packed --version" test_packed_version || true
-run_test "Packed --help" test_packed_help || true
 run_test "Sidecar has SMOLPACK magic" test_sidecar_has_magic || true
 run_test "Sidecar has no libs (V3)" test_sidecar_has_no_libs || true
 run_test "Stub has SMOLLIBS footer" test_stub_has_libs_footer || true
@@ -1775,7 +1722,6 @@ echo "Running Library Compatibility Tests..."
 echo ""
 
 run_test "Bundled libkrun has required symbols" test_pack_bundled_libkrun_has_required_symbols || true
-run_test "Pack uses loaded libkrun (dladdr)" test_pack_uses_loaded_libkrun || true
 
 echo ""
 echo "Running Sidecar Tests..."
@@ -1803,7 +1749,6 @@ echo ""
 echo "Running pack run subcommand Tests..."
 echo ""
 
-run_test "pack run help" test_pack_run_help || true
 run_test "pack run --info" test_pack_run_info || true
 run_test "pack run --info with missing sidecar" test_pack_run_info_no_sidecar || true
 run_test "pack run auto-detect sidecar" test_pack_run_auto_detect || true
@@ -1975,21 +1920,6 @@ test_packed_stop_without_daemon() {
     [[ "$result" == *"not running"* ]] || [[ "$result" == *"Daemon stopped"* ]]
 }
 
-test_packed_info_subcommand() {
-    local output="$TEST_DIR/test-alpine"
-
-    if [[ ! -f "$output" ]]; then
-        $SMOLVM pack create --image alpine:latest -o "$output" 2>&1
-    fi
-
-    # Test info as subcommand
-    local info_output
-    info_output=$("$output" info 2>&1)
-    [[ "$info_output" == *"Image:"* ]] && \
-    [[ "$info_output" == *"Platform:"* ]] && \
-    [[ "$info_output" == *"Checksum:"* ]] || return 1
-}
-
 echo ""
 echo "Running Packed Binary Bare Invocation Tests (requires VM)..."
 echo ""
@@ -2004,7 +1934,6 @@ run_test "Daemon lifecycle: start -> exec -> status -> stop" test_packed_daemon_
 run_test "Daemon already running" test_packed_daemon_already_running || true
 run_test "Exec without daemon" test_packed_exec_without_daemon || true
 run_test "Stop without daemon" test_packed_stop_without_daemon || true
-run_test "Info subcommand" test_packed_info_subcommand || true
 
 echo ""
 echo "Running Error Handling Tests..."

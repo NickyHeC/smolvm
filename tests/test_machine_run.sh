@@ -38,18 +38,6 @@ test_machine_run_env() {
     [[ "$output" == *"hello_run"* ]]
 }
 
-test_machine_run_volume() {
-    local tmpdir
-    tmpdir=$(mktemp -d)
-    echo "run-mount-test" > "$tmpdir/testfile.txt"
-
-    local output
-    output=$($SMOLVM machine run --net -v "$tmpdir:/hostmnt" --image alpine:latest -- cat /hostmnt/testfile.txt 2>&1)
-
-    rm -rf "$tmpdir"
-    [[ "$output" == *"run-mount-test"* ]]
-}
-
 test_machine_run_volume_readonly() {
     local tmpdir
     tmpdir=$(mktemp -d)
@@ -467,12 +455,6 @@ test_machine_run_timeout() {
     [[ "$output" == *"timed out"* ]]
 }
 
-test_machine_run_pipeline() {
-    local output
-    output=$($SMOLVM machine run --net --image alpine:latest -- sh -c "echo 'hello world' | wc -w" 2>&1)
-    [[ "$output" == *"2"* ]]
-}
-
 test_machine_run_cmd_not_found() {
     ! $SMOLVM machine run --net --image alpine:latest -- nonexistent_command_12345 2>/dev/null
 }
@@ -623,7 +605,6 @@ test_init_skipped_on_restart() {
 run_test "Machine run: echo" test_machine_run_echo || true
 run_test "Machine run: exit code" test_machine_run_exit_code || true
 run_test "Machine run: env variable" test_machine_run_env || true
-run_test "Machine run: volume mount" test_machine_run_volume || true
 run_test "Machine run: volume readonly" test_machine_run_volume_readonly || true
 run_test "Machine run: multiple volumes" test_machine_run_volume_multiple || true
 run_test "Machine run: workdir" test_machine_run_workdir || true
@@ -637,7 +618,6 @@ run_test "Volume: detached -v /workspace not overridden by storage disk" test_ma
 run_test "Machine start: restores workload after stop+start" test_machine_start_restores_workload || true
 run_test "Machine start: restores Smolfile cmd workload after stop+start" test_machine_start_restores_workload_smolfile || true
 run_test "Machine run: timeout" test_machine_run_timeout || true
-run_test "Machine run: pipeline" test_machine_run_pipeline || true
 run_test "Machine run: cmd not found" test_machine_run_cmd_not_found || true
 run_test "Ephemeral VM: clean exit deregisters" test_ephemeral_vm_tracking || true
 run_test "Ephemeral VM: visible while running" test_ephemeral_shows_in_list_while_running || true

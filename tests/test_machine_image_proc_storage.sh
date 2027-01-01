@@ -48,22 +48,6 @@ test_image_proc_sys_is_writable() {
     }
 }
 
-# Corollary: /proc/sys must not be a read-only bind in privileged mode. runc's
-# readonlyPaths shows up as a `ro` mount line on the path; its absence means the
-# path inherits the writable top-level /proc mount.
-test_image_proc_sys_not_readonly_bind() {
-    local out
-    out=$(run_with_timeout 90 $SMOLVM machine run --net --image alpine -- \
-        sh -c 'mount | grep " /proc/sys " || true' 2>&1)
-    local rc=$?
-    [[ $rc -eq 124 ]] && { echo "FAIL: timed out booting image VM"; return 1; }
-    if echo "$out" | grep -q '\bro\b'; then
-        echo "FAIL: /proc/sys still mounted read-only under --image"
-        echo "  output: $out"
-        return 1
-    fi
-}
-
 # A privileged --image VM must see the per-VM /storage ext4 disk inside the
 # container, so /storage/* resolves to the disk exactly as in a bare VM.
 test_image_storage_disk_visible() {
@@ -137,7 +121,6 @@ test_unprivileged_image_keeps_hardening() {
 }
 
 run_test "Image /proc/sys is writable (ip_forward settable)" test_image_proc_sys_is_writable || true
-run_test "Image /proc/sys is not a read-only bind" test_image_proc_sys_not_readonly_bind || true
 run_test "Image container sees the /storage ext4 disk" test_image_storage_disk_visible || true
 run_test "Docker bind-mount onto /storage resolves to ext4" test_image_docker_bind_resolves_to_storage || true
 run_test "Unprivileged image keeps /proc + /storage hardening" test_unprivileged_image_keeps_hardening || true

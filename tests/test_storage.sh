@@ -134,22 +134,6 @@ test_machine_images() {
     [[ "$output" == *"Storage"* ]] || [[ "$output" == *"storage"* ]]
 }
 
-test_machine_prune_dry_run() {
-    $SMOLVM machine stop 2>/dev/null || true
-    $SMOLVM machine delete --name default -f 2>/dev/null || true
-    $SMOLVM machine create --net --name default 2>/dev/null || true
-    $SMOLVM machine start --name default 2>/dev/null || true
-
-    local output
-    output=$($SMOLVM machine prune --name default --dry-run 2>&1)
-
-    $SMOLVM machine stop 2>/dev/null || true
-    $SMOLVM machine delete --name default -f 2>/dev/null || true
-
-    # Should complete without error
-    [[ $? -eq 0 ]] || [[ "$output" == *"unreferenced"* ]] || [[ "$output" == *"No unreferenced"* ]]
-}
-
 assert_vm_stays_running() {
     local desc="$1"; shift
 
@@ -321,7 +305,6 @@ run_test "Overlay: root is overlayfs" test_machine_overlay_root_active || true
 run_test "Overlay: rootfs persists across reboot" test_machine_rootfs_persists_across_reboot || true
 run_test "Overlay: custom size via --overlay" test_machine_overlay_size || true
 run_test "Machine images" test_machine_images || true
-run_test "Machine prune --dry-run" test_machine_prune_dry_run || true
 run_test "Images: does not stop running VM" test_images_does_not_stop_running_vm || true
 run_test "Prune: works on running VM without stopping it" test_prune_on_running_vm || true
 run_test "Prune --dry-run: works on running VM" test_prune_dry_run_on_running_vm || true

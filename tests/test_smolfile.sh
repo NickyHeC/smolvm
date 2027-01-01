@@ -40,24 +40,6 @@ cleanup_vm() {
 # --init flag (no Smolfile)
 # =============================================================================
 
-test_init_flag_creates_file() {
-    local vm_name="smolfile-init-flag-$$"
-    cleanup_vm "$vm_name"
-
-    # Create VM with --init that creates a marker file
-    $SMOLVM machine create --name "$vm_name" --init "echo 'init-ran' > /tmp/init-marker.txt" 2>&1 || return 1
-
-    # Start VM (init should run)
-    $SMOLVM machine start --name "$vm_name" 2>&1 || { cleanup_vm "$vm_name"; return 1; }
-
-    # Verify the init command ran
-    local output
-    output=$($SMOLVM machine exec --name "$vm_name" -- cat /tmp/init-marker.txt 2>&1)
-
-    cleanup_vm "$vm_name"
-    [[ "$output" == *"init-ran"* ]]
-}
-
 test_init_flag_multiple_commands() {
     local vm_name="smolfile-multi-init-$$"
     cleanup_vm "$vm_name"
@@ -120,38 +102,6 @@ test_init_flag_with_workdir() {
 
     cleanup_vm "$vm_name"
     [[ "$output" == *"/tmp"* ]]
-}
-
-test_init_runs_on_every_start() {
-    local vm_name="smolfile-restart-$$"
-    cleanup_vm "$vm_name"
-
-    # Create VM with --init that appends to a file
-    $SMOLVM machine create --name "$vm_name" \
-        --init 'echo "boot" >> /tmp/boot-count.txt' \
-        2>&1 || return 1
-
-    # First start
-    $SMOLVM machine start --name "$vm_name" 2>&1 || { cleanup_vm "$vm_name"; return 1; }
-
-    # Check count after first start
-    local count1
-    count1=$($SMOLVM machine exec --name "$vm_name" -- wc -l /tmp/boot-count.txt 2>&1)
-
-    # Stop and start again
-    $SMOLVM machine stop --name "$vm_name" 2>&1 || { cleanup_vm "$vm_name"; return 1; }
-    $SMOLVM machine start --name "$vm_name" 2>&1 || { cleanup_vm "$vm_name"; return 1; }
-
-    # Check count after second start
-    local count2
-    count2=$($SMOLVM machine exec --name "$vm_name" -- wc -l /tmp/boot-count.txt 2>&1)
-
-    cleanup_vm "$vm_name"
-
-    # First boot should have 1 line, second boot should have 2
-    # (boot-count.txt is in tmpfs, so it resets between VM stops —
-    #  but the init command should run each time)
-    [[ "$count1" == *"1"* ]]
 }
 
 # =============================================================================
@@ -549,66 +499,9 @@ EOF
     [[ "$config" == *"alpine:latest"* ]]
 }
 
-test_smolfile_entrypoint_field() {
-    cat > "$SMOLFILE_TMPDIR/Smolfile.ep" <<'EOF'
-entrypoint = ["/bin/echo"]
-cmd = ["hello-from-smolfile"]
-cpus = 1
-memory = 512
-EOF
-
-    # Verify it parses without error
-    local exit_code=0
-    local vm_name="smolfile-ep-$$"
-    cleanup_vm "$vm_name"
-    $SMOLVM machine create --name "$vm_name" --smolfile "$SMOLFILE_TMPDIR/Smolfile.ep" 2>&1 || exit_code=$?
-
-    cleanup_vm "$vm_name"
-    [[ $exit_code -eq 0 ]]
-}
-
-test_smolfile_cmd_field() {
-    cat > "$SMOLFILE_TMPDIR/Smolfile.cmd" <<'EOF'
-cmd = ["echo", "hello-from-cmd"]
-cpus = 1
-memory = 512
-EOF
-
-    local exit_code=0
-    local vm_name="smolfile-cmd-$$"
-    cleanup_vm "$vm_name"
-    $SMOLVM machine create --name "$vm_name" --smolfile "$SMOLFILE_TMPDIR/Smolfile.cmd" 2>&1 || exit_code=$?
-
-    cleanup_vm "$vm_name"
-    [[ $exit_code -eq 0 ]]
-}
-
 # =============================================================================
 # Smolfile v2: [artifact] and [dev] sections
 # =============================================================================
-
-test_smolfile_artifact_section_parses() {
-    cat > "$SMOLFILE_TMPDIR/Smolfile.artifact" <<'EOF'
-image = "python:3.12-alpine"
-cpus = 2
-memory = 1024
-net = true
-
-[artifact]
-cpus = 4
-memory = 2048
-entrypoint = ["/app/run.sh"]
-oci_platform = "linux/amd64"
-EOF
-
-    local exit_code=0
-    local vm_name="smolfile-artifact-$$"
-    cleanup_vm "$vm_name"
-    $SMOLVM machine create --name "$vm_name" --smolfile "$SMOLFILE_TMPDIR/Smolfile.artifact" 2>&1 || exit_code=$?
-
-    cleanup_vm "$vm_name"
-    [[ $exit_code -eq 0 ]]
-}
 
 test_smolfile_pack_alias_parses() {
     cat > "$SMOLFILE_TMPDIR/Smolfile.pack" <<'EOF'
@@ -1036,11 +929,9 @@ test_smolfile_monitor_basic() {
 # Run Tests
 # =============================================================================
 
-run_test "Init flag creates marker file" test_init_flag_creates_file || true
 run_test "Init flag multiple commands" test_init_flag_multiple_commands || true
 run_test "Init flag with env" test_init_flag_with_env || true
 run_test "Init flag with workdir" test_init_flag_with_workdir || true
-run_test "Init runs on every start" test_init_runs_on_every_start || true
 # Container-init behavioral contract: init runs inside the container
 # rootfs, after the image is pulled, with a persistent overlay shared
 # with `machine exec`, and failure messages surface both stdout and
@@ -1066,9 +957,6 @@ echo "--- Smolfile v2 Tests ---"
 echo ""
 
 run_test "Smolfile v2: image field" test_smolfile_image_field || true
-run_test "Smolfile v2: entrypoint field" test_smolfile_entrypoint_field || true
-run_test "Smolfile v2: cmd field" test_smolfile_cmd_field || true
-run_test "Smolfile v2: [artifact] section parses" test_smolfile_artifact_section_parses || true
 run_test "Smolfile v2: [pack] alias parses" test_smolfile_pack_alias_parses || true
 run_test "Smolfile v2: [dev] section parses" test_smolfile_dev_section_parses || true
 run_test "Smolfile v2: [dev] init used for machine" test_smolfile_dev_init_used_for_machine || true

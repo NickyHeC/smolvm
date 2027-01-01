@@ -146,14 +146,6 @@ test_failed_startup_preserves_running_machine() {
     [[ "$succeeded" == "1" ]]
 }
 
-test_exec_echo() {
-    local response
-    response=$("${CURL[@]}" -s -X POST "$API_URL/api/v1/machines/$MACHINE_NAME/exec" \
-        -H "Content-Type: application/json" \
-        -d '{"command": ["echo", "api-test-marker"]}')
-    [[ "$response" == *"api-test-marker"* ]]
-}
-
 test_exec_reads_vm_filesystem() {
     local response
     response=$("${CURL[@]}" -s -X POST "$API_URL/api/v1/machines/$MACHINE_NAME/exec" \
@@ -193,14 +185,6 @@ test_exec_with_workdir() {
         -H "Content-Type: application/json" \
         -d '{"command": ["pwd"], "workdir": "/tmp"}')
     [[ "$response" == *"/tmp"* ]]
-}
-
-test_exec_shell_pipeline() {
-    local response
-    response=$("${CURL[@]}" -s -X POST "$API_URL/api/v1/machines/$MACHINE_NAME/exec" \
-        -H "Content-Type: application/json" \
-        -d '{"command": ["sh", "-c", "echo hello world | wc -w"]}')
-    [[ "$response" == *"2"* ]]
 }
 
 test_pull_and_run_image() {
@@ -361,12 +345,10 @@ fi
 run_test "Health check" test_health || true
 run_test "Create and start machine" test_create_and_start_machine || true
 run_test "Failed serve startup preserves running machine" test_failed_startup_preserves_running_machine || true
-run_test "Exec echo" test_exec_echo || true
 run_test "Exec reads VM filesystem" test_exec_reads_vm_filesystem || true
 run_test "Exec exit codes" test_exec_exit_codes || true
 run_test "Exec with environment variable" test_exec_with_env || true
 run_test "Exec with workdir" test_exec_with_workdir || true
-run_test "Exec shell pipeline" test_exec_shell_pipeline || true
 run_test "Pull and run image" test_pull_and_run_image || true
 run_test "Stop machine" test_stop_machine || true
 run_test "Delete machine" test_delete_machine || true

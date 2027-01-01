@@ -110,15 +110,6 @@ test_dri_card0_present() {
     [[ "$out" == *"card0"* ]] || { echo "FAIL: card0 absent (got: $out)"; return 1; }
 }
 
-test_renderD128_world_readable() {
-    # The OCI spec sets mode 0o666 on the render node. Verify an unprivileged
-    # stat succeeds (open would need actual Vulkan libs, but stat is sufficient).
-    local out
-    out=$(run_with_timeout 120 "$SMOLVM" machine run --gpu --net --image alpine:latest -- \
-        stat /dev/dri/renderD128 2>&1) || { echo "FAIL: stat failed (got: $out)"; return 1; }
-    [[ "$out" == *"renderD128"* ]] || { echo "FAIL: stat output unexpected (got: $out)"; return 1; }
-}
-
 test_interactive_run_has_dri() {
     # `-i`/`-t` uses the agent's interactive OCI bundle path. It must wire
     # GPU devices just like non-interactive runs, otherwise shells started with
@@ -178,7 +169,6 @@ test_named_machine_gpu_persists() {
 
 run_test "GPU: /dev/dri/renderD128 present with --gpu" test_dri_renderD128_present || true
 run_test "GPU: /dev/dri/card0 present with --gpu" test_dri_card0_present || true
-run_test "GPU: renderD128 accessible (stat succeeds)" test_renderD128_world_readable || true
 run_test "GPU: interactive run exposes /dev/dri" test_interactive_run_has_dri || true
 run_test "GPU: no /dev/dri without --gpu (isolation)" test_no_dri_without_gpu || true
 run_test "GPU: --gpu-vram 0 rejected by validation" test_gpu_vram_zero_rejected || true

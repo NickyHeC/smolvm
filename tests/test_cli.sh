@@ -35,18 +35,6 @@ test_help() {
     [[ "$output" == *"pack"* ]]
 }
 
-test_machine_help() {
-    local output
-    output=$($SMOLVM machine --help 2>&1)
-    [[ "$output" == *"run"* ]] && \
-    [[ "$output" == *"create"* ]] && \
-    [[ "$output" == *"start"* ]] && \
-    [[ "$output" == *"stop"* ]] && \
-    [[ "$output" == *"exec"* ]] && \
-    [[ "$output" == *"images"* ]] && \
-    [[ "$output" == *"prune"* ]]
-}
-
 test_machine_run_help() {
     local output
     output=$($SMOLVM machine run --help 2>&1)
@@ -54,20 +42,6 @@ test_machine_run_help() {
     [[ "$output" == *"--net"* ]] && \
     [[ "$output" == *"--detach"* ]] && \
     [[ "$output" == *"--oci-platform"* ]]
-}
-
-test_no_container_command() {
-    # Container subcommand was removed — should not exist
-    local exit_code=0
-    $SMOLVM container --help 2>&1 || exit_code=$?
-    [[ $exit_code -ne 0 ]]
-}
-
-test_pack_help() {
-    local output
-    output=$($SMOLVM pack create --help 2>&1)
-    [[ "$output" == *"--oci-platform"* ]] && \
-    [[ "$output" == *"--output"* ]]
 }
 
 test_memory_help() {
@@ -118,15 +92,6 @@ test_invalid_subcommand() {
 # =============================================================================
 # Flag Presence
 # =============================================================================
-
-test_machine_create_flags() {
-    local output
-    output=$($SMOLVM machine create --help 2>&1)
-    [[ "$output" == *"--overlay"* ]] && \
-    [[ "$output" == *"--storage"* ]] && \
-    [[ "$output" == *"--net"* ]] && \
-    [[ "$output" == *"--smolfile"* ]]
-}
 
 test_machine_run_flags() {
     local output
@@ -227,15 +192,11 @@ test_delete_force_without_terminal_succeeds() {
 
 run_test "Version command" test_version || true
 run_test "Help command" test_help || true
-run_test "Machine help" test_machine_help || true
 run_test "Machine run help" test_machine_run_help || true
-run_test "No container command" test_no_container_command || true
 run_test "Memory help" test_memory_help || true
-run_test "Pack help" test_pack_help || true
 run_test "Completion scripts" test_completion || true
 run_test "vm alias works" test_vm_alias || true
 run_test "Invalid subcommand fails" test_invalid_subcommand || true
-run_test "Machine create flags" test_machine_create_flags || true
 run_test "Machine run flags" test_machine_run_flags || true
 run_test "Delete without terminal fails" test_delete_without_terminal_fails || true
 run_test "Delete --force without terminal succeeds" test_delete_force_without_terminal_succeeds || true

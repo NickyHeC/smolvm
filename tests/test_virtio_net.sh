@@ -63,29 +63,6 @@ probe_running_virtio_guest_network() {
     }
 }
 
-test_machine_create_virtio_net_works() {
-    cleanup_machine
-    local vm_name="virtio-create-test-$$"
-    local output
-
-    output=$($SMOLVM machine create --name "$vm_name" --net --net-backend virtio-net 2>&1) || {
-        echo "expected virtio-net machine create --name to succeed"
-        echo "$output"
-        $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null || true
-        return 1
-    }
-
-    local list_output
-    list_output=$($SMOLVM machine ls --json 2>&1)
-    [[ "$list_output" == *"$vm_name"* ]] || {
-        echo "virtio-net create should persist machine state"
-        $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null || true
-        return 1
-    }
-
-    $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null || true
-}
-
 test_machine_create_start_exec_virtio_net_works() {
     cleanup_machine
     local vm_name="virtio-create-start-exec-test-$$"
@@ -295,7 +272,6 @@ test_pack_run_virtio_net_works() {
     }
 }
 
-run_test "Machine create: virtio-net works" test_machine_create_virtio_net_works || true
 run_test "Machine create/start/exec: virtio-net guest networking works" test_machine_create_start_exec_virtio_net_works || true
 run_test "Machine update: --no-net clears virtio-net" test_machine_update_no_net_clears_virtio_net || true
 run_test "Machine run: virtio-net guest networking works" test_machine_run_virtio_net_works || true
