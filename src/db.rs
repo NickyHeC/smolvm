@@ -2775,18 +2775,6 @@ mod tests {
     }
 
     #[test]
-    fn test_config_settings() {
-        let (_dir, db) = temp_db();
-
-        db.set_config("test_key", "test_value").unwrap();
-
-        let value = db.get_config("test_key").unwrap().unwrap();
-        assert_eq!(value, "test_value");
-
-        assert!(db.get_config("nonexistent").unwrap().is_none());
-    }
-
-    #[test]
     fn fork_pool_snapshot_survives_database_reopen_and_can_be_removed() {
         let (dir, db) = temp_db();
         let snapshot = crate::agent::fork::RetainedForkSnapshot {

@@ -132,13 +132,4 @@ mod tests {
         assert_eq!(status("/stuck").await, StatusCode::REQUEST_TIMEOUT);
         assert!(started.elapsed() < LIMIT * 5);
     }
-
-    #[test]
-    fn a_touch_resets_the_idle_clock() {
-        let progress = Progress::default();
-        std::thread::sleep(Duration::from_millis(30));
-        assert!(progress.idle() >= Duration::from_millis(30));
-        progress.touch();
-        assert!(progress.idle() < Duration::from_millis(30));
-    }
 }

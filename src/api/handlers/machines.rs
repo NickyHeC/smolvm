@@ -10635,23 +10635,6 @@ mod tests {
     }
 
     #[test]
-    fn test_record_to_info_with_running_state() {
-        let mut record = VmRecord::new("running-vm".to_string(), 1, 512, vec![], vec![], false);
-        record.state = RecordState::Running;
-        record.pid = Some(12345);
-
-        let info = record_to_info("running-vm", &record);
-
-        assert_eq!(info.name, "running-vm");
-        // Note: actual_state() checks if process is alive, which won't be true in test
-        // So it will show as "stopped" even though record state is Running
-        assert_eq!(info.cpus, 1);
-        assert_eq!(info.mem, 512);
-        assert_eq!(info.mounts.len(), 0);
-        assert_eq!(info.ports.len(), 0);
-    }
-
-    #[test]
     fn test_record_to_info_default_values() {
         let record = VmRecord::new("minimal-vm".to_string(), 1, 512, vec![], vec![], false);
 

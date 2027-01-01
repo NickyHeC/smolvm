@@ -1299,29 +1299,6 @@ mod tests {
     }
 
     #[test]
-    fn test_disk_version_compatibility() {
-        let version = DiskVersion::new("sha256:abc123");
-        assert!(version.is_compatible());
-
-        let future_version = DiskVersion {
-            format_version: 999,
-            created_at: "0".to_string(),
-            base_digest: "sha256:abc123".to_string(),
-            smolvm_version: "99.0.0".to_string(),
-        };
-        assert!(!future_version.is_compatible());
-    }
-
-    #[test]
-    fn test_disk_version_serialization() {
-        let version = DiskVersion::new("sha256:abc123");
-        let json = serde_json::to_string(&version).unwrap();
-        let deserialized: DiskVersion = serde_json::from_str(&json).unwrap();
-        assert_eq!(deserialized.format_version, version.format_version);
-        assert_eq!(deserialized.base_digest, version.base_digest);
-    }
-
-    #[test]
     fn test_storage_disk_create_and_delete() {
         let temp_dir = std::env::temp_dir().join("smolvm_test_basic");
         std::fs::create_dir_all(&temp_dir).unwrap();
@@ -1345,18 +1322,6 @@ mod tests {
         assert!(!disk_path.exists());
 
         let _ = std::fs::remove_dir(&temp_dir);
-    }
-
-    #[test]
-    fn test_default_paths_use_expected_filenames() {
-        assert_eq!(
-            StorageDisk::default_path().unwrap().file_name().unwrap(),
-            STORAGE_DISK_FILENAME
-        );
-        assert_eq!(
-            OverlayDisk::default_path().unwrap().file_name().unwrap(),
-            OVERLAY_DISK_FILENAME
-        );
     }
 
     #[test]

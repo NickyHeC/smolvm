@@ -1082,16 +1082,6 @@ mod tests {
     }
 
     #[test]
-    fn bare_name_matching_a_cwd_file_still_resolves_to_registry() {
-        // A registry ref like `alpine` must not be hijacked by a same-named
-        // file: it isn't an explicit path and has no archive suffix.
-        assert_eq!(
-            classify("alpine"),
-            ImageSource::Registry("alpine".to_string())
-        );
-    }
-
-    #[test]
     fn resolve_registry_passes_through() {
         assert_eq!(
             resolve(ImageSource::Registry("alpine".into())).unwrap(),

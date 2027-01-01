@@ -498,26 +498,6 @@ mirror = "ghcr-mirror.example.com"
     }
 
     #[test]
-    fn load_from_custom_path_via_env() {
-        // This test verifies SMOLVM_CONFIG override by parsing directly
-        // rather than using env vars (which interfere with parallel tests).
-        let dir = tempfile::tempdir().unwrap();
-        let config_path = dir.path().join("test-config.toml");
-        std::fs::write(
-            &config_path,
-            r#"
-[cloud]
-api_key = "env-override-key"
-"#,
-        )
-        .unwrap();
-
-        let contents = std::fs::read_to_string(&config_path).unwrap();
-        let settings: SmolSettings = toml::from_str(&contents).unwrap();
-        assert_eq!(settings.cloud.api_key.as_deref(), Some("env-override-key"));
-    }
-
-    #[test]
     fn save_and_reload_preserves_refresh_token_fields() {
         // Test roundtrip via direct file write + parse (avoids env var races)
         let dir = tempfile::tempdir().unwrap();

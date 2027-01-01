@@ -802,19 +802,6 @@ mod tests {
         );
     }
 
-    /// Not a check, a measurement: what one reading of the host's resolvers
-    /// costs. Run with `--ignored --nocapture`.
-    #[test]
-    #[ignore]
-    fn what_a_reading_of_the_hosts_resolvers_costs() {
-        let n = 20_000u32;
-        let t = std::time::Instant::now();
-        for _ in 0..n {
-            std::hint::black_box(host_forwarder_upstreams());
-        }
-        println!("one reading: {:?}", t.elapsed() / n);
-    }
-
     // The resolver a guest actually gets. Issue #1191: every pull went to
     // 1.1.1.1, so on a network that blocks the public resolvers (a VPN with
     // leak protection, a campus resolver) no image could be pulled at all.

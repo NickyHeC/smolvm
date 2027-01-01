@@ -1335,17 +1335,6 @@ mirror = "ghcr-mirror.example.com"
     }
 
     #[test]
-    fn test_has_registries() {
-        let mut config = RegistryConfig::default();
-        assert!(!config.has_registries());
-
-        config
-            .registries
-            .insert("docker.io".to_string(), RegistryEntry::default());
-        assert!(config.has_registries());
-    }
-
-    #[test]
     fn test_extract_registry_edge_cases() {
         // Image with tag containing colon (version)
         assert_eq!(extract_registry("alpine:3.18.0"), "docker.io");

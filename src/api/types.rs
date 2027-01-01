@@ -2791,16 +2791,6 @@ mod deny_unknown_field_tests {
             .is_err()
         );
     }
-
-    /// Start stays lenient on purpose: its own contract test pins that an
-    /// older control plane sending unrelated fields keeps starting machines.
-    /// This records the asymmetry so a future sweep does not flip it blindly.
-    #[test]
-    fn start_request_still_ignores_unknown_fields() {
-        let req: StartMachineRequest =
-            serde_json::from_value(serde_json::json!({"somethingElse": 1})).unwrap();
-        assert!(req.registry_auth.is_none());
-    }
 }
 
 #[cfg(test)]
@@ -2838,7 +2828,8 @@ mod registry_auth_tests {
 
     /// The body is optional and additive: absent, empty, or unrelated JSON all
     /// deserialize to "no credentials", so an older control plane that sends
-    /// nothing keeps starting machines exactly as before.
+    /// nothing keeps starting machines exactly as before. Start stays lenient
+    /// on purpose, unlike the requests that refuse unknown fields.
     #[test]
     fn body_is_optional_and_backwards_compatible() {
         let empty: StartMachineRequest = serde_json::from_str("{}").unwrap();
