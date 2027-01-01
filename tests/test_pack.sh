@@ -130,12 +130,14 @@ test_packed_info() {
         $SMOLVM pack create --image alpine:latest -o "$output" 2>&1
     fi
 
-    # Test info subcommand
-    local info_output
-    info_output=$("$output" info 2>&1)
-    [[ "$info_output" == *"Image:"* ]] && \
-    [[ "$info_output" == *"Platform:"* ]] && \
-    [[ "$info_output" == *"Checksum:"* ]] || return 1
+    # The packed binary and `pack run` both describe the pack.
+    local from_binary from_pack_run field
+    from_binary=$("$output" info 2>&1)
+    from_pack_run=$($SMOLVM pack run --sidecar "$output.smolmachine" --info 2>&1)
+    for field in "Image:" "Platform:" "Checksum:"; do
+        [[ "$from_binary" == *"$field"* ]] || { echo "packed binary info: no $field"; return 1; }
+        [[ "$from_pack_run" == *"$field"* ]] || { echo "pack run --info: no $field"; return 1; }
+    done
 }
 
 test_packed_version() {
@@ -448,22 +450,6 @@ test_single_file_run_echo() {
 # pack run subcommand - Basic Tests
 # =============================================================================
 
-test_pack_run_info() {
-    local output="$TEST_DIR/test-alpine"
-
-    # Ensure we have a packed binary with sidecar
-    if [[ ! -f "$output.smolmachine" ]]; then
-        $SMOLVM pack create --image alpine:latest -o "$output" 2>&1
-    fi
-
-    # Test --info via pack run
-    local info_output
-    info_output=$($SMOLVM pack run --sidecar "$output.smolmachine" --info 2>&1)
-    [[ "$info_output" == *"Image:"* ]] && \
-    [[ "$info_output" == *"Platform:"* ]] && \
-    [[ "$info_output" == *"Checksum:"* ]] || return 1
-}
-
 test_pack_run_info_no_sidecar() {
     # Should error clearly when sidecar doesn't exist
     local exit_code=0
@@ -564,24 +550,6 @@ test_pack_run_cached_fast() {
 
     [[ $exit_code -eq 124 ]] && { echo "TIMEOUT"; return 1; }
     [[ "$result" == *"cached"* ]] && [[ "$result" == *"cached-run"* ]]
-}
-
-test_pack_run_python() {
-    if [[ "$QUICK_MODE" == "true" ]]; then
-        echo "SKIP: --quick mode"
-        return 0
-    fi
-
-    local output="$TEST_DIR/test-python"
-
-    if [[ ! -f "$output.smolmachine" ]]; then
-        $SMOLVM pack create --image python:3.12-slim -o "$output" 2>&1
-    fi
-
-    local result
-    result=$(run_with_timeout 90 $SMOLVM pack run --sidecar "$output.smolmachine" -- python -c "print('Hello from pack run Python')" 2>&1)
-    [[ $? -eq 124 ]] && { echo "TIMEOUT"; return 1; }
-    [[ "$result" == *"Hello from pack run Python"* ]]
 }
 
 # =============================================================================
@@ -1510,26 +1478,15 @@ test_pack_python() {
 
     local output="$TEST_DIR/test-python"
     $SMOLVM pack create --image python:3.12-slim -o "$output" 2>&1
-
-    [[ -f "$output" ]] && [[ -f "$output.smolmachine" ]]
-}
-
-test_packed_python_run() {
-    if [[ "$QUICK_MODE" == "true" ]]; then
-        echo "SKIP: --quick mode"
-        return 0
-    fi
-
-    local output="$TEST_DIR/test-python"
-
-    if [[ ! -f "$output" ]]; then
-        $SMOLVM pack create --image python:3.12-slim -o "$output" 2>&1
-    fi
+    [[ -f "$output" ]] || { echo "pack create: no $output"; return 1; }
+    [[ -f "$output.smolmachine" ]] || { echo "pack create: no $output.smolmachine"; return 1; }
 
     local result
     result=$(run_with_timeout 90 "$output" run -- python -c "print('Hello from packed Python')" 2>&1)
-    [[ $? -eq 124 ]] && { echo "TIMEOUT"; return 1; }
-    [[ "$result" == *"Hello from packed Python"* ]]
+    [[ "$result" == *"Hello from packed Python"* ]] || { echo "packed binary run: $result"; return 1; }
+
+    result=$(run_with_timeout 90 $SMOLVM pack run --sidecar "$output.smolmachine" -- python -c "print('Hello from pack run Python')" 2>&1)
+    [[ "$result" == *"Hello from pack run Python"* ]] || { echo "pack run: $result"; return 1; }
 }
 
 # =============================================================================
@@ -1710,7 +1667,7 @@ echo ""
 echo "Running Packed Binary Info Tests..."
 echo ""
 
-run_test "Packed --info" test_packed_info || true
+run_test "Packed info and pack run --info" test_packed_info || true
 run_test "Packed --version" test_packed_version || true
 run_test "Sidecar has SMOLPACK magic" test_sidecar_has_magic || true
 run_test "Sidecar has no libs (V3)" test_sidecar_has_no_libs || true
@@ -1749,7 +1706,6 @@ echo ""
 echo "Running pack run subcommand Tests..."
 echo ""
 
-run_test "pack run --info" test_pack_run_info || true
 run_test "pack run --info with missing sidecar" test_pack_run_info_no_sidecar || true
 run_test "pack run auto-detect sidecar" test_pack_run_auto_detect || true
 run_test "pack run auto-detect ambiguous" test_pack_run_auto_detect_ambiguous || true
@@ -1952,9 +1908,7 @@ if [[ "$QUICK_MODE" != "true" ]]; then
     echo "Running Large Image Tests..."
     echo ""
 
-    run_test "Pack Python image" test_pack_python || true
-    run_test "Packed Python run" test_packed_python_run || true
-    run_test "pack run Python" test_pack_run_python || true
+    run_test "Python image: pack, packed run and pack run" test_pack_python || true
     run_test "Pack r-base (large image, streaming export)" test_pack_rbase || true
     run_test "Packed r-base run" test_packed_rbase_run || true
     run_test "Packed r-base auto-sized storage (force-extract)" test_packed_rbase_auto_storage || true

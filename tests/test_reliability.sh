@@ -51,59 +51,43 @@ test_concurrent_machine_start() {
     [[ "$status_a" == *"running"* ]] && [[ "$status_b" == *"running"* ]]
 }
 
-test_machine_ls_does_not_kill_vm() {
+test_machines_survive_repeated_ls() {
     skip_if_slow && return 0
     # Regression test: state_probe's probe_agent() used to create a temporary
     # AgentManager without detaching it. When that manager was dropped, its
     # Drop impl sent a Shutdown command to the agent, killing the VM.
-    # Every `machine ls` (and any state-checking command) triggered this.
+    # Every `machine ls` (and any state-checking command) triggered this, for
+    # the default machine and for a named one.
     # The old bug killed VMs within 10-20 seconds; we verify survival for 60s.
+    local named="ls-probe-test" failed=0
     ensure_machine_running
+    $SMOLVM machine stop --name "$named" 2>/dev/null || true
+    $SMOLVM machine delete --name "$named" -f 2>/dev/null || true
+    $SMOLVM machine create --name "$named" 2>&1 || return 1
+    $SMOLVM machine start --name "$named" 2>&1 || return 1
 
-    # Repeatedly call `machine ls` — each call probes the agent via
-    # resolve_state → probe_agent. Before the fix, the first call
-    # would kill the VM.
-    for i in 1 2 3 4 5 6; do
-        local output
-        output=$($SMOLVM machine ls 2>&1)
-        [[ "$output" == *"running"* ]] || { echo "VM died after ls call #$i: $output"; return 1; }
-        sleep 10
-    done
-
-    # Exec must still work after 6 ls calls over 60 seconds
-    local result
-    result=$($SMOLVM machine exec -- echo "survived-ls-probe" 2>&1)
-    [[ "$result" == *"survived-ls-probe"* ]] || { echo "exec failed after ls probes: $result"; return 1; }
-}
-
-test_named_vm_survives_ls() {
-    skip_if_slow && return 0
-    # Same regression test but with a named VM — the customer's exact scenario:
-    # machine create --name X --from .smolmachine → machine start → machine ls shows stopped.
-    # Verify over 60 seconds with interleaved ls + exec.
-    local name="ls-probe-test"
-    $SMOLVM machine stop --name "$name" 2>/dev/null || true
-    $SMOLVM machine delete --name "$name" -f 2>/dev/null || true
-    $SMOLVM machine create --name "$name" 2>&1 || return 1
-    $SMOLVM machine start --name "$name" 2>&1 || return 1
-
-    # Wait for agent to be fully ready
+    # Wait for the agent to be fully ready
     sleep 2
 
+    local i name list state result
     for i in 1 2 3 4 5 6; do
-        local state
-        state=$($SMOLVM machine ls 2>&1 | grep "$name" | awk '{print $2}')
-        [[ "$state" == "running" ]] || { echo "VM '$name' died after ls #$i (state: $state)"; $SMOLVM machine delete --name "$name" -f 2>/dev/null; return 1; }
+        list=$($SMOLVM machine ls 2>&1)
+        for name in default "$named"; do
+            state=$(echo "$list" | awk -v name="$name" '$1 == name {print $2}')
+            [[ "$state" == "running" ]] || { echo "$name died after ls #$i (state: $state)"; failed=1; break 2; }
+        done
         sleep 10
     done
 
-    # Exec must work after 60 seconds of ls probing
-    local result
-    result=$($SMOLVM machine exec --name "$name" -- echo "alive" 2>&1)
-    [[ "$result" == *"alive"* ]] || { echo "exec failed: $result"; $SMOLVM machine delete --name "$name" -f 2>/dev/null; return 1; }
+    # Exec must still work after 60 seconds of ls probing
+    for name in default "$named"; do
+        result=$($SMOLVM machine exec --name "$name" -- echo "survived-ls-probe" 2>&1)
+        [[ "$result" == *"survived-ls-probe"* ]] || { echo "$name: exec failed after ls probes: $result"; failed=1; }
+    done
 
-    $SMOLVM machine stop --name "$name" 2>&1 || true
-    $SMOLVM machine delete --name "$name" -f 2>&1 || true
+    $SMOLVM machine stop --name "$named" 2>&1 || true
+    $SMOLVM machine delete --name "$named" -f 2>&1 || true
+    [[ $failed -eq 0 ]]
 }
 
 test_state_probe_tolerates_busy_agent() {
@@ -197,7 +181,6 @@ run_test "Concurrent machine starts" test_concurrent_machine_start || true
 run_test "State probe tolerates busy agent (no false unreachable)" test_state_probe_tolerates_busy_agent || true
 run_test "Concurrent exec does not flip VM to unreachable" test_concurrent_exec_does_not_flip_unreachable || true
 run_test "Stop after a missed probe stops the machine" test_stop_after_a_missed_probe_stops_the_machine || true
-run_test "Listing: machine ls does not kill VM" test_machine_ls_does_not_kill_vm || true
-run_test "Listing: named VM survives repeated ls" test_named_vm_survives_ls || true
+run_test "Listing: machines survive repeated ls" test_machines_survive_repeated_ls || true
 
 print_summary "Reliability Tests"

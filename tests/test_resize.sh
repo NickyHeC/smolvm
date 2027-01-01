@@ -16,9 +16,9 @@ log_info "Pre-flight cleanup: killing orphan processes and removing test VMs..."
 kill_orphan_smolvm_processes
 
 # Clean up any leftover test VM directories
-for vm_name in test-vm-resize-happy test-vm-resize-running test-vm-resize-shrink \
-    nonexistent-vm-resize-test test-vm-resize-noparams test-vm-resize-storage-only \
-    test-vm-resize-overlay-only test-vm-resize-stopped-bare test-vm-resize-stopped-image; do
+for vm_name in test-vm-resize-stopped test-vm-resize-running test-vm-resize-shrink \
+    nonexistent-vm-resize-test test-vm-resize-noparams \
+    test-vm-resize-stopped-bare test-vm-resize-stopped-image; do
     $SMOLVM machine stop --name "$vm_name" 2>/dev/null || true
     $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null || true
     rm -rf "$(vm_data_dir "$vm_name")"
@@ -38,45 +38,48 @@ echo ""
 # Resize Tests
 # =============================================================================
 
-test_machine_resize_happy_path() {
-    # Integration test: Happy path resize workflow (4.4)
-    local vm_name="test-vm-resize-happy"
+# Resize the machine with the given flags and check that the command reports
+# exactly the wanted changes, one line for each disk.
+check_resize() {
+    local case="$1" vm_name="$2" want="$3"
+    shift 3
+    local output
+    output=$($SMOLVM machine resize --name "$vm_name" "$@" 2>&1) || { echo "$case: $output"; return 1; }
+    local disk change want_change
+    for disk in storage overlay; do
+        change=$(echo "$output" | sed -n "s/^  $disk: //p")
+        want_change=$(echo "$want" | tr ',' '\n' | sed -n "s/^$disk //p")
+        [[ "$change" == "$want_change" ]] || {
+            echo "$case: $disk should report '$want_change', got: $output"
+            return 1
+        }
+    done
+    [[ "$output" == *"Resized machine '$vm_name':"* ]] || { echo "$case: got: $output"; return 1; }
+}
+
+test_machine_resize_reports_each_disk() {
+    local vm_name="test-vm-resize-stopped"
 
     $SMOLVM machine stop --name "$vm_name" 2>/dev/null || true
     $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null || true
     rm -rf "$(vm_data_dir "$vm_name")"
 
-    # Create VM with small resources
     $SMOLVM machine create --name "$vm_name" --storage 5 --overlay 2 2>&1 || return 1
-    $SMOLVM machine start --name "$vm_name" 2>&1 || {
+    $SMOLVM machine start --name "$vm_name" 2>&1 && $SMOLVM machine stop --name "$vm_name" 2>&1 || {
         $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null
-        rm -rf "$(vm_data_dir "$vm_name")"
-        return 1
-    }
-    $SMOLVM machine stop --name "$vm_name" 2>&1 || {
-        $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null
-        rm -rf "$(vm_data_dir "$vm_name")"
         return 1
     }
 
-    # Resize
-    local resize_output
-    resize_output=$($SMOLVM machine resize --name "$vm_name" --storage 10 --overlay 5 2>&1)
+    local failed=0
+    local overlay_size
+    overlay_size=$(ls -lh "$(vm_data_dir "$vm_name")/overlay.raw" 2>/dev/null | awk '{print $5}')
+    [[ "$overlay_size" == "2.0G" ]] || { echo "before: overlay disk is $overlay_size, expected 2.0G"; failed=1; }
+    check_resize "both disks" "$vm_name" "storage 5 GiB → 10 GiB,overlay 2 GiB → 5 GiB" --storage 10 --overlay 5 || failed=1
+    check_resize "storage only" "$vm_name" "storage 10 GiB → 15 GiB" --storage 15 || failed=1
+    check_resize "overlay only" "$vm_name" "overlay 5 GiB → 8 GiB" --overlay 8 || failed=1
 
-    # Verify resize output contains expected messages
-    if [[ "$resize_output" != *"Resized machine '$vm_name':"* ]]; then
-        echo "Resize output should contain: Resized machine '$vm_name':"
-        echo "Got: $resize_output"
-        $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null
-        rm -rf "$(vm_data_dir "$vm_name")"
-        return 1
-    fi
-
-    # Clean up
     delete_machine_checked "$vm_name" || return 1
-
-    # Verify output lists both disks
-    [[ "$resize_output" == *"storage: 5 GiB → 10 GiB"* ]] && [[ "$resize_output" == *"overlay: 2 GiB → 5 GiB"* ]]
+    [[ $failed -eq 0 ]]
 }
 
 test_machine_resize_running_vm() {
@@ -248,86 +251,6 @@ test_machine_resize_no_params_rejected() {
     [[ $exit_code -ne 0 ]]
 }
 
-test_machine_resize_storage_only() {
-    # Integration test: Resize storage only (partial update)
-    local vm_name="test-vm-resize-storage-only"
-
-    $SMOLVM machine stop --name "$vm_name" 2>/dev/null || true
-    $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null || true
-    rm -rf "$(vm_data_dir "$vm_name")"
-
-    # Create VM with small resources
-    $SMOLVM machine create --name "$vm_name" --storage 5 --overlay 2 2>&1 || return 1
-    $SMOLVM machine start --name "$vm_name" 2>&1 || {
-        $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null
-        rm -rf "$(vm_data_dir "$vm_name")"
-        return 1
-    }
-    $SMOLVM machine stop --name "$vm_name" 2>&1 || {
-        $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null
-        rm -rf "$(vm_data_dir "$vm_name")"
-        return 1
-    }
-
-    # Resize storage only
-    local resize_output
-    resize_output=$($SMOLVM machine resize --name "$vm_name" --storage 15 2>&1)
-    echo "RESIZE OUTPUT: '$resize_output'"
-
-    # Clean up
-    delete_machine_checked "$vm_name" || return 1
-
-    # Should succeed and list the storage disk only
-    [[ "$resize_output" == *"Resized machine '$vm_name':"$'\n'"  storage: 5 GiB → 15 GiB"* ]] && [[ "$resize_output" != *$'\n  overlay:'* ]]
-}
-
-test_machine_resize_overlay_only() {
-    # Integration test: Resize overlay only (partial update)
-    local vm_name="test-vm-resize-overlay-only"
-
-    # Aggressive cleanup - stop, delete, and remove directory
-    $SMOLVM machine stop --name "$vm_name" 2>/dev/null || true
-    $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null || true
-    rm -rf "$(vm_data_dir "$vm_name")"
-    sleep 0.5
-
-    # Create VM with small resources
-    $SMOLVM machine create --name "$vm_name" --storage 5 --overlay 2 2>&1 || return 1
-    $SMOLVM machine start --name "$vm_name" 2>&1 || {
-        $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null
-        rm -rf "$(vm_data_dir "$vm_name")"
-        return 1
-    }
-    $SMOLVM machine stop --name "$vm_name" 2>&1 || {
-        $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null
-        rm -rf "$(vm_data_dir "$vm_name")"
-        return 1
-    }
-
-    # Verify disk sizes before resize (debug)
-    local overlay_size
-    overlay_size=$(ls -lh "$(vm_data_dir "$vm_name")/overlay.raw" 2>/dev/null | awk '{print $5}')
-    if [[ "$overlay_size" != "2.0G" ]]; then
-        echo "DEBUG: overlay disk is $overlay_size, expected 2.0G"
-        echo "DEBUG: listing directory:"
-        ls -lh "$(vm_data_dir "$vm_name")/" 2>/dev/null || true
-        $SMOLVM machine delete --name "$vm_name" -f 2>/dev/null || true
-        rm -rf "$(vm_data_dir "$vm_name")"
-        return 1
-    fi
-
-    # Resize overlay only
-    local resize_output
-    resize_output=$($SMOLVM machine resize --name "$vm_name" --overlay 8 2>&1)
-    echo "RESIZE OUTPUT: '$resize_output'"
-
-    # Clean up
-    delete_machine_checked "$vm_name" || return 1
-
-    # Should succeed and list the overlay disk only
-    [[ "$resize_output" == *"Resized machine '$vm_name':"$'\n'"  overlay: 2 GiB → 8 GiB"* ]] && [[ "$resize_output" != *$'\n  storage:'* ]]
-}
-
 test_machine_resize_stopped_then_start_bare() {
     # Growing the disks of a stopped machine must not cost the next start its
     # storage: both filesystems grow at boot and keep their files.
@@ -401,14 +324,12 @@ test_machine_resize_stopped_then_start_image() {
     [[ $exit_code -eq 0 ]]
 }
 
-run_test "Resize: happy path" test_machine_resize_happy_path || true
+run_test "Resize: each disk is reported" test_machine_resize_reports_each_disk || true
 run_test "Resize: running VM grows without rebooting" test_machine_resize_running_vm || true
 run_test "Resize: shrink rejected" test_machine_resize_shrink_rejected || true
 run_test "Resize: non-existent VM rejected" test_machine_resize_nonexistent_vm_rejected || true
 run_test "Resize: default VM" test_machine_resize_default_vm || true
 run_test "Resize: no params rejected" test_machine_resize_no_params_rejected || true
-run_test "Resize: storage only" test_machine_resize_storage_only || true
-run_test "Resize: overlay only" test_machine_resize_overlay_only || true
 run_test "Resize: stopped bare machine grows and keeps files" test_machine_resize_stopped_then_start_bare || true
 run_test "Resize: stopped image machine grows and keeps its image" test_machine_resize_stopped_then_start_image || true
 

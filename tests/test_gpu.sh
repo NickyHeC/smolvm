@@ -294,44 +294,20 @@ test_fedora_gpu_setup() {
     echo "  Fedora GPU machine ready."
 }
 
-test_vulkaninfo_venus_icd() {
-    # Venus is the guest-side Vulkan-over-virtio-gpu driver in Mesa.
-    # It should appear as an ICD in vulkaninfo --summary output.
+test_vulkaninfo_reports_the_gpu() {
+    # Venus is Mesa's guest-side Vulkan-over-virtio-gpu driver, and the device
+    # name reflects the libkrun virtio-gpu backend.
     _fedora_running || { echo "SKIP: Fedora GPU machine not running (setup failed)"; return 1; }
-    local out
+    local out pattern
     out=$("$SMOLVM" machine exec --name "$GPU_FEDORA_MACHINE" -- \
         vulkaninfo --summary 2>&1) || { echo "FAIL: vulkaninfo exited non-zero"; echo "$out"; return 1; }
-    echo "$out" | grep -qi "Venus" || {
-        echo "FAIL: 'Venus' not found in vulkaninfo --summary"
-        echo "$out" | head -30 | sed 's/^/  /'
-        return 1
-    }
-}
-
-test_vulkaninfo_virtio_gpu_device() {
-    # The device name seen by the guest reflects the libkrun virtio-gpu backend.
-    _fedora_running || { echo "SKIP: Fedora GPU machine not running (setup failed)"; return 1; }
-    local out
-    out=$("$SMOLVM" machine exec --name "$GPU_FEDORA_MACHINE" -- \
-        vulkaninfo --summary 2>&1) || { echo "FAIL: vulkaninfo exited non-zero"; echo "$out"; return 1; }
-    echo "$out" | grep -qi "Virtio-GPU" || {
-        echo "FAIL: 'Virtio-GPU' not found in vulkaninfo --summary"
-        echo "$out" | head -30 | sed 's/^/  /'
-        return 1
-    }
-}
-
-test_vulkan_api_version() {
-    # Venus exposes Vulkan 1.2+ through the virtio-gpu transport.
-    _fedora_running || { echo "SKIP: Fedora GPU machine not running (setup failed)"; return 1; }
-    local out
-    out=$("$SMOLVM" machine exec --name "$GPU_FEDORA_MACHINE" -- \
-        vulkaninfo --summary 2>&1) || { echo "FAIL: vulkaninfo exited non-zero"; echo "$out"; return 1; }
-    echo "$out" | grep -qiE "apiVersion|Vulkan [0-9]+\." || {
-        echo "FAIL: No Vulkan API version in vulkaninfo --summary"
-        echo "$out" | head -30 | sed 's/^/  /'
-        return 1
-    }
+    for pattern in "Venus" "Virtio-GPU" "apiVersion|Vulkan [0-9]+\."; do
+        echo "$out" | grep -qiE "$pattern" || {
+            echo "FAIL: '$pattern' not found in vulkaninfo --summary"
+            echo "$out" | head -30 | sed 's/^/  /'
+            return 1
+        }
+    done
 }
 
 test_render_node_in_fedora_container() {
@@ -353,9 +329,7 @@ test_fedora_gpu_cleanup() {
 }
 
 run_test "GPU: Fedora 42 + patched Mesa setup" test_fedora_gpu_setup || true
-run_test "GPU: vulkaninfo reports Venus ICD" test_vulkaninfo_venus_icd || true
-run_test "GPU: vulkaninfo reports Virtio-GPU device name" test_vulkaninfo_virtio_gpu_device || true
-run_test "GPU: Vulkan API version reported (1.x)" test_vulkan_api_version || true
+run_test "GPU: vulkaninfo reports Venus, Virtio-GPU and the API version" test_vulkaninfo_reports_the_gpu || true
 run_test "GPU: /dev/dri/renderD128 accessible in Fedora container" test_render_node_in_fedora_container || true
 run_test "GPU: Fedora cleanup" test_fedora_gpu_cleanup || true
 

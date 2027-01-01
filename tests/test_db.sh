@@ -114,82 +114,33 @@ test_db_delete_removes_from_db() {
     [[ "$after_delete" != *"$vm_name"* ]]
 }
 
-test_db_default_vm_appears_in_list_on_start() {
-    cleanup_machine
-
-    # Start the default VM (no name)
-    $SMOLVM machine start 2>&1 || return 1
-
-    # Verify "default" appears in machine ls --json and is running
-    local list_output
-    list_output=$($SMOLVM machine ls --json 2>&1)
-    local status_output
-    status_output=$($SMOLVM machine status --name default --json 2>&1)
-
-    # Clean up
-    $SMOLVM machine stop 2>/dev/null || true
-
-    [[ "$list_output" == *'"name": "default"'* ]] && \
-    [[ "$status_output" == *'"state": "running"'* ]]
-}
-
-test_db_default_vm_shows_stopped_after_stop() {
-    cleanup_machine
-
-    # Start then stop the default VM
-    $SMOLVM machine start 2>&1 || return 1
-    $SMOLVM machine stop 2>&1 || return 1
-
-    # Verify "default" shows as stopped
-    local status_output
-    status_output=$($SMOLVM machine status --name default --json 2>&1)
-
-    [[ "$status_output" == *'"state": "stopped"'* ]]
-}
-
 test_db_default_vm_state_transitions() {
     cleanup_machine
 
-    # Start default VM
-    $SMOLVM machine start 2>&1 || return 1
+    local step command want status
+    for step in "start:running" "stop:stopped" "start again:running"; do
+        command="${step%%[ :]*}"
+        want="${step##*:}"
+        $SMOLVM machine "$command" 2>&1 || { echo "${step%:*}: command failed"; return 1; }
+        status=$($SMOLVM machine status --name default --json 2>&1)
+        [[ "$status" == *"\"state\": \"$want\""* ]] || {
+            echo "${step%:*}: state should be $want, got: $status"
+            $SMOLVM machine stop 2>/dev/null || true
+            return 1
+        }
+    done
 
-    # Check running state
-    local running_state
-    running_state=$($SMOLVM machine status --name default --json 2>&1)
-    if [[ "$running_state" != *'"state": "running"'* ]]; then
-        echo "State should be 'running' after start"
-        $SMOLVM machine stop 2>/dev/null || true
-        return 1
-    fi
-
-    # Stop default VM
-    $SMOLVM machine stop 2>&1 || return 1
-
-    # Check stopped state
-    local stopped_state
-    stopped_state=$($SMOLVM machine status --name default --json 2>&1)
-    if [[ "$stopped_state" != *'"state": "stopped"'* ]]; then
-        echo "State should be 'stopped' after stop"
-        return 1
-    fi
-
-    # Restart and check running again
-    $SMOLVM machine start 2>&1 || return 1
-    local restarted_state
-    restarted_state=$($SMOLVM machine status --name default --json 2>&1)
-
-    # Clean up
+    # A machine started without a name is listed as "default".
+    local list
+    list=$($SMOLVM machine ls --json 2>&1)
     $SMOLVM machine stop 2>/dev/null || true
-
-    [[ "$restarted_state" == *'"state": "running"'* ]]
+    [[ "$list" == *'"name": "default"'* ]] || { echo "default is not listed: $list"; return 1; }
 }
 
 
 run_test "DB persistence across restart" test_db_persistence_across_restart || true
 run_test "DB VM state update" test_db_vm_state_update || true
 run_test "DB delete removes from database" test_db_delete_removes_from_db || true
-run_test "DB default VM appears in list on start" test_db_default_vm_appears_in_list_on_start || true
-run_test "DB default VM shows stopped after stop" test_db_default_vm_shows_stopped_after_stop || true
 run_test "DB default VM state transitions" test_db_default_vm_state_transitions || true
 
 print_summary "DB State Tests"
